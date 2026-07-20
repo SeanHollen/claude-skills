@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meetups with &lt;Friend&gt;</title>
+  <style>
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --text-primary: #f0f6fc;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+      --border-color: #30363d;
+      --accent: #58a6ff;
+
+      /* Empty day (in-data-range, no meetup) */
+      --level-0: #21262d;
+      /* Day outside the iMessage export window — no data at all */
+      --level-nodata: #14171c;
+      --level-nodata-border: #1f242c;
+
+      /* Meetup tiers */
+      --tier-duo:        #39d353; /* bright green - just the user + the friend */
+      --tier-duo-tent:   #0e4429; /* dim green - tentative / 50-50 */
+      --tier-partner:    #ff6ac1; /* pink - friend's partner present */
+      --tier-third:      #58a6ff; /* blue - recurring third friend present */
+      --tier-group:      #bc8cff; /* purple - larger group */
+
+      --cell-size: 13px;
+      --cell-gap: 3px;
+      --cell-radius: 2px;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f6f8fa;
+      --bg-tertiary: #eaeef2;
+      --text-primary: #1f2328;
+      --text-secondary: #656d76;
+      --text-muted: #57606a;
+      --border-color: #d0d7de;
+      --accent: #0969da;
+
+      --level-0: #ebedf0;
+      --level-nodata: #f4f5f7;
+      --level-nodata-border: #e3e6ea;
+      --tier-duo:        #216e39;
+      --tier-duo-tent:   #9be9a8;
+      --tier-partner:      #d63384;
+      --tier-third:    #0969da;
+      --tier-group:      #8250df;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .container { max-width: 900px; margin: 0 auto; }
+
+    .theme-toggle {
+      position: fixed;
+      top: 0.75rem; right: 0.75rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.4rem 0.5rem;
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      z-index: 1000;
+    }
+    .theme-toggle:hover { border-color: var(--accent); background: var(--bg-tertiary); }
+
+    header {
+      text-align: center;
+      padding: 1.5rem 0 1.5rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 1.25rem;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .stat { display: flex; align-items: center; gap: 0.3rem; }
+    .stat-value {
+      font-weight: 600;
+      color: var(--text-primary);
+      font-family: 'SF Mono', Monaco, Menlo, Consolas, monospace;
+    }
+
+    /* Timeline */
+    .timeline {
+      position: relative;
+      padding-left: 1.5rem;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--accent), var(--tier-duo), var(--border-color));
+      border-radius: 1px;
+    }
+
+    .year-section {
+      position: relative;
+      margin-bottom: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .year-section::before {
+      content: '';
+      position: absolute;
+      left: -1.5rem; top: 0.5rem;
+      width: 10px; height: 10px;
+      background: var(--bg-primary);
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      transform: translateX(-50%);
+    }
+
+    .year-header {
+      align-self: flex-start;
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .year-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-family: 'SF Mono', Monaco, Menlo, Consolas, monospace;
+    }
+
+    .year-count {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .graph-container {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.75rem;
+      display: table;
+      margin: 0 auto;
+    }
+
+    .graph { display: flex; flex-direction: column; gap: 0; }
+
+    .months-row {
+      display: flex;
+      margin-left: 28px;
+      margin-bottom: 4px;
+    }
+
+    .month-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: 'SF Mono', Monaco, Menlo, Consolas, monospace;
+    }
+
+    .graph-body { display: flex; gap: 0; }
+
+    .day-labels {
+      display: flex;
+      flex-direction: column;
+      gap: var(--cell-gap);
+      margin-right: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .day-label {
+      height: var(--cell-size);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      font-family: 'SF Mono', Monaco, Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      visibility: hidden;
+    }
+    .day-label:nth-child(2),
+    .day-label:nth-child(4),
+    .day-label:nth-child(6) { visibility: visible; }
+
+    .weeks { display: flex; gap: var(--cell-gap); }
+    .week { display: flex; flex-direction: column; gap: var(--cell-gap); }
+
+    .day {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      border-radius: var(--cell-radius);
+      background: var(--level-0);
+      cursor: default;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .day.hit { cursor: pointer; }
+    .day.hit:hover {
+      transform: scale(1.4);
+      z-index: 10;
+      box-shadow: 0 0 8px rgba(88, 166, 255, 0.5);
+    }
+    .day.outside { background: transparent; }
+    .day.nodata {
+      background: var(--level-nodata);
+      box-shadow: inset 0 0 0 1px var(--level-nodata-border);
+      cursor: help;
+    }
+    .day.nodata:hover {
+      transform: scale(1.3);
+      z-index: 10;
+    }
+
+    .day.tier-duo        { background: var(--tier-duo); }
+    .day.tier-duo-tent   { background: var(--tier-duo-tent); }
+    .day.tier-partner      { background: var(--tier-partner); }
+    .day.tier-third    { background: var(--tier-third); }
+    .day.tier-group      { background: var(--tier-group); }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      padding: 0.5rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-family: 'SF Mono', Monaco, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      max-width: 320px;
+      pointer-events: none;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+    .tooltip.visible { opacity: 1; }
+    .tooltip .t-date {
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .tooltip .t-who {
+      color: var(--text-secondary);
+      margin-bottom: 0.25rem;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 0.35rem; }
+    .legend-swatch {
+      width: 12px; height: 12px; border-radius: 2px;
+      display: inline-block;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border-color);
+      margin-top: 2rem;
+    }
+  </style>
+</head>
+<body>
+  <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+  <div class="container">
+    <header>
+      <h1>Meetups with &lt;Friend&gt;</h1>
+      <p class="subtitle">In-person hangouts extracted from iMessage history</p>
+      <div class="stats" id="stats"></div>
+    </header>
+
+    <div class="timeline" id="timeline"></div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--level-nodata); box-shadow: inset 0 0 0 1px var(--level-nodata-border);"></span> No data (outside export window)</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--level-0)"></span> No meetup</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--tier-duo-tent)"></span> Tentative (50/50)</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--tier-duo)"></span> You + Friend</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--tier-partner)"></span> + Partner</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--tier-third)"></span> + Third</div>
+      <div class="legend-item"><span class="legend-swatch" style="background: var(--tier-group)"></span> Larger group</div>
+    </div>
+
+    <footer>
+      <p>Data source: <code>&lt;phone&gt;.txt</code> + group chats &middot; &lt;date range&gt;</p>
+    </footer>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    // ---------------------------------------------------------------
+    // Meetup data. REPLACE this object with real entries.
+    // Schema for each entry:
+    //   tier:  "duo" | "partner" | "third" | "group" | "tentative"
+    //   who:   human-readable attendee list
+    //   text:  one-line description of where/why, ideally with a
+    //          quoted message fragment as evidence
+    // The examples below cover all 5 tiers so you can see the shape.
+    // ---------------------------------------------------------------
+    const MEETUPS = {
+      "2025-01-10": { tier: "duo",       who: "You, Friend",                           text: "Example duo hang. \"front door is unlocked\" / \"just parked walking over\"." },
+      "2025-02-15": { tier: "partner",   who: "You, Friend, Partner",                  text: "Example hang where the friend's partner was also present." },
+      "2025-03-20": { tier: "third",     who: "You, Friend, Third",                    text: "Example hang including the recurring third friend." },
+      "2025-06-05": { tier: "group",     who: "You, Friend, Partner, Third, +others",  text: "Example larger gathering." },
+      "2025-08-12": { tier: "tentative", who: "You, Friend (likely)",                  text: "Example 50/50 plan — logistics were discussed but no same-day confirmation." },
+    };
+
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    // REPLACE with the actual years covered by the iMessage export.
+    const YEARS  = [2025];
+
+    // iMessage export coverage window. Days outside this range are
+    // grayed out — we genuinely don't know whether a meetup happened.
+    // REPLACE with the first and last dates of the iMessage export.
+    const DATA_START = "2025-01-01";
+    const DATA_END   = "2025-12-31";
+
+    // ---------------------------------------------------------------
+    // Calendar grid builder: GitHub-style 7 × 53 layout.
+    // Weeks run Sunday → Saturday. A week is "inside" the year if any
+    // of its days land in that year.
+    // ---------------------------------------------------------------
+    function buildYearWeeks(year) {
+      const firstOfYear = new Date(Date.UTC(year, 0, 1));
+      const firstSunday = new Date(firstOfYear);
+      firstSunday.setUTCDate(firstOfYear.getUTCDate() - firstOfYear.getUTCDay());
+
+      const lastOfYear = new Date(Date.UTC(year, 11, 31));
+      const lastSaturday = new Date(lastOfYear);
+      lastSaturday.setUTCDate(lastOfYear.getUTCDate() + (6 - lastOfYear.getUTCDay()));
+
+      const weeks = [];
+      let cursor = new Date(firstSunday);
+      while (cursor <= lastSaturday) {
+        const week = [];
+        for (let d = 0; d < 7; d++) {
+          const iso = cursor.toISOString().slice(0, 10);
+          week.push({
+            date: iso,
+            inYear: cursor.getUTCFullYear() === year,
+            month: cursor.getUTCMonth(),
+          });
+          cursor.setUTCDate(cursor.getUTCDate() + 1);
+        }
+        weeks.push(week);
+      }
+      return weeks;
+    }
+
+    function formatDateLong(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const date = new Date(Date.UTC(y, m - 1, d));
+      const weekday = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][date.getUTCDay()];
+      return `${weekday}, ${MONTHS[m-1]} ${d}, ${y}`;
+    }
+
+    function buildMonthLabels(weeks, year) {
+      // For each week, find the first in-year day. When its month is new, label it.
+      let lastMonth = -1;
+      const labels = [];
+      weeks.forEach((week, i) => {
+        const inYearDay = week.find(d => d.inYear);
+        if (inYearDay && inYearDay.month !== lastMonth) {
+          labels.push({ week: i, month: inYearDay.month });
+          lastMonth = inYearDay.month;
+        }
+      });
+      return labels;
+    }
+
+    // ---------------------------------------------------------------
+    // Rendering
+    // ---------------------------------------------------------------
+    function renderYear(year) {
+      const weeks = buildYearWeeks(year);
+      const monthLabels = buildMonthLabels(weeks, year);
+
+      // Count this year's meetups (for the year header stat).
+      let yearCount = 0;
+      for (const date in MEETUPS) {
+        if (date.startsWith(year.toString())) yearCount++;
+      }
+
+      // Month label row
+      const monthsRow = document.createElement('div');
+      monthsRow.className = 'months-row';
+      const monthRelWrap = document.createElement('div');
+      monthRelWrap.style.position = 'relative';
+      monthRelWrap.style.height = '1rem';
+      monthRelWrap.style.width = `calc(${weeks.length} * (var(--cell-size) + var(--cell-gap)))`;
+      monthLabels.forEach(({week, month}) => {
+        const span = document.createElement('span');
+        span.className = 'month-label';
+        span.style.position = 'absolute';
+        span.style.left = `calc(${week} * (var(--cell-size) + var(--cell-gap)))`;
+        span.textContent = MONTHS[month];
+        monthRelWrap.appendChild(span);
+      });
+      monthsRow.appendChild(monthRelWrap);
+
+      // Day labels column
+      const dayLabels = document.createElement('div');
+      dayLabels.className = 'day-labels';
+      DAYS.forEach(d => {
+        const label = document.createElement('div');
+        label.className = 'day-label';
+        label.textContent = d;
+        dayLabels.appendChild(label);
+      });
+
+      // Weeks
+      const weeksEl = document.createElement('div');
+      weeksEl.className = 'weeks';
+
+      weeks.forEach(week => {
+        const weekEl = document.createElement('div');
+        weekEl.className = 'week';
+        week.forEach(day => {
+          const cell = document.createElement('div');
+          if (!day.inYear) {
+            cell.className = 'day outside';
+          } else if (day.date < DATA_START || day.date > DATA_END) {
+            cell.className = 'day nodata';
+            cell.dataset.date = day.date;
+          } else {
+            const meetup = MEETUPS[day.date];
+            if (meetup) {
+              cell.className = `day hit tier-${meetup.tier}`;
+              cell.dataset.date = day.date;
+              cell.dataset.who = meetup.who;
+              cell.dataset.text = meetup.text;
+            } else {
+              cell.className = 'day';
+              cell.dataset.date = day.date;
+            }
+          }
+          weekEl.appendChild(cell);
+        });
+        weeksEl.appendChild(weekEl);
+      });
+
+      const graphBody = document.createElement('div');
+      graphBody.className = 'graph-body';
+      graphBody.appendChild(dayLabels);
+      graphBody.appendChild(weeksEl);
+
+      const graph = document.createElement('div');
+      graph.className = 'graph';
+      graph.appendChild(monthsRow);
+      graph.appendChild(graphBody);
+
+      const container = document.createElement('div');
+      container.className = 'graph-container';
+      container.appendChild(graph);
+
+      const header = document.createElement('div');
+      header.className = 'year-header';
+      header.innerHTML = `<span class="year-title">${year}</span><span class="year-count">${yearCount} meetup${yearCount === 1 ? '' : 's'}</span>`;
+
+      const section = document.createElement('div');
+      section.className = 'year-section';
+      section.appendChild(header);
+      section.appendChild(container);
+      return section;
+    }
+
+    // ---------------------------------------------------------------
+    // Top-level render
+    // ---------------------------------------------------------------
+    const timeline = document.getElementById('timeline');
+    YEARS.forEach(y => timeline.appendChild(renderYear(y)));
+
+    // Stats
+    const total = Object.keys(MEETUPS).length;
+    const byTier = { duo: 0, partner: 0, third: 0, group: 0, tentative: 0 };
+    for (const date in MEETUPS) byTier[MEETUPS[date].tier]++;
+    document.getElementById('stats').innerHTML = `
+      <div class="stat"><span class="stat-value">${total}</span><span>total</span></div>
+      <div class="stat"><span class="stat-value">${byTier.duo}</span><span>You + Friend</span></div>
+      <div class="stat"><span class="stat-value">${byTier.partner}</span><span>with Partner</span></div>
+      <div class="stat"><span class="stat-value">${byTier.third}</span><span>with Third</span></div>
+      <div class="stat"><span class="stat-value">${byTier.group}</span><span>larger group</span></div>
+    `;
+
+    // ---------------------------------------------------------------
+    // Tooltip
+    // ---------------------------------------------------------------
+    const tooltip = document.getElementById('tooltip');
+
+    function positionTooltip(el) {
+      const rect = el.getBoundingClientRect();
+      const ttRect = tooltip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - ttRect.width / 2;
+      let top  = rect.top - ttRect.height - 10;
+      if (left < 8) left = 8;
+      if (left + ttRect.width > window.innerWidth - 8) {
+        left = window.innerWidth - ttRect.width - 8;
+      }
+      if (top < 8) top = rect.bottom + 10;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top  = top  + 'px';
+    }
+
+    document.querySelectorAll('.day.nodata').forEach(day => {
+      day.addEventListener('mouseenter', e => {
+        const el = e.currentTarget;
+        tooltip.innerHTML =
+          `<div class="t-date">${formatDateLong(el.dataset.date)}</div>` +
+          `<div class="t-who">No data</div>` +
+          `<div>Outside the iMessage export window (${DATA_START} → ${DATA_END}).</div>`;
+        tooltip.classList.add('visible');
+        positionTooltip(el);
+      });
+      day.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
+    });
+
+    document.querySelectorAll('.day.hit').forEach(day => {
+      day.addEventListener('mouseenter', e => {
+        const el = e.currentTarget;
+        const date = el.dataset.date;
+        const who  = el.dataset.who;
+        const text = el.dataset.text;
+
+        tooltip.innerHTML =
+          `<div class="t-date">${formatDateLong(date)}</div>` +
+          `<div class="t-who">${who}</div>` +
+          `<div>${text}</div>`;
+        tooltip.classList.add('visible');
+        positionTooltip(el);
+      });
+      day.addEventListener('mouseleave', () => {
+        tooltip.classList.remove('visible');
+      });
+    });
+
+    // ---------------------------------------------------------------
+    // Theme toggle
+    // ---------------------------------------------------------------
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme');
+      const next = current === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', next);
+      document.querySelector('.theme-toggle').textContent = next === 'light' ? '☀️' : '🌙';
+      localStorage.setItem('meetup-graph-theme', next);
+    }
+    const saved = localStorage.getItem('meetup-graph-theme');
+    if (saved) {
+      document.documentElement.setAttribute('data-theme', saved);
+      document.querySelector('.theme-toggle').textContent = saved === 'light' ? '☀️' : '🌙';
+    }
+  </script>
+</body>
+</html>
