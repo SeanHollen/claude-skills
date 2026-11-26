@@ -31,6 +31,7 @@ Patterns that work:
 ## 3. Steps and pacing (Sean's feedback, 2026-11-26)
 
 - **Aim for about 20 steps per animation** (Sean, 2026-11-26: "I expect like 20 keyframes, not 4"). `Base` makes every `self.play()` its own step automatically. A `title()` or `caption()` joins the play right after it. `self.wait()` is never a step. A pure `FadeOut` never ends a step, because it joins the next one. Use `with self.group():` to merge a burst of quick plays into one step, and `self.step()` to force a break. For a long, carefully staged scene, set `auto = False` and place `self.step()` by hand (see `Strassen`).
+- **End every step at its peak** (Sean, 2026-11-26): the step's last frame is what he sees when paused, so it must show the step's point at full strength, with highlights lit and the new formula written. Never end a step with a reset, an un-highlight, a fade-back or an `Indicate`/`Flash` (they return to normal). Do the un-highlighting at the start of the next step, in the same play that lights the next thing. Use persistent color changes (`set_fill`/`set_stroke`) for anything that must stay visible.
 - **Split simultaneous animations into separate plays** to get more steps: one row at a time, one term at a time, one arc at a time.
 - **Every step must end on a frame with content** (Sean: "each keyframe should have content"). After `build.sh`, run the blank-frame check below and fix any step whose end frame is empty, usually by moving a clear-out into the next step.
 - Inside a step there's a short reading pause after new text, handled automatically by `Base`.

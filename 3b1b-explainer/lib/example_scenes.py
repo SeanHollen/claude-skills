@@ -215,11 +215,17 @@ class Strassen(Base):
         for i, (aside, bside, _) in enumerate(STRASSEN_M):
             if i > 1:
                 self.step(f"M{i + 1}")
+            # One play sets every block: lit for this product, back to plain otherwise.
+            # (Un-lighting the previous product happens here, at the start of the step,
+            # so each step ENDS fully lit with its formula showing.)
             lights = []
-            for k, sgn in aside.items():
-                lights.append(A.cell[k].animate.set_fill(YEL if sgn > 0 else RED_, 0.6))
-            for k, sgn in bside.items():
-                lights.append(B.cell[k].animate.set_fill(YEL if sgn > 0 else RED_, 0.6))
+            for k, c in A.cell.items():
+                sg = aside.get(k)
+                lights.append(c.animate.set_fill(BLU if sg is None else (YEL if sg > 0 else RED_), 0.12 if sg is None else 0.75))
+            for k, c in B.cell.items():
+                sg = bside.get(k)
+                lights.append(c.animate.set_fill(TEA if sg is None else (YEL if sg > 0 else RED_), 0.12 if sg is None else 0.75))
+            lights += [t.animate.set_opacity(0.5) for t in mlist]
             tex = M(STRASSEN_TEX[i], 32)
             tex[0][:2].set_color(YEL)
             if mlist:
@@ -230,11 +236,12 @@ class Strassen(Base):
             self.play(FadeIn(tex, shift=LEFT * 0.2), run_time=0.6)
             self.wait(0.6)
             mlist.add(tex)
-            self.play(*[c.animate.set_fill(BLU, 0.12) for c in A.cell.values()],
-                      *[c.animate.set_fill(TEA, 0.12) for c in B.cell.values()], run_time=0.3)
             if i == 0:
                 self.caption("Yellow = add the block, red = subtract it")
         self.caption("Only 7 multiplications. Now combine them")
+        self.play(*[c.animate.set_fill(BLU, 0.12) for c in A.cell.values()], *[c.animate.set_fill(TEA, 0.12) for c in B.cell.values()],
+                  *[t.animate.set_opacity(1) for t in mlist], run_time=0.5)
+        self.wait(0.8)
         self.play(FadeOut(VGroup(ab, mlist)))
 
         # --- Part 3: expand each C block and watch terms cancel --------------
@@ -623,7 +630,7 @@ class Refined(Base):
         l2 = Line(a.get_right(), b2.get_left(), color=RED_)
         self.play(Create(l1), Create(l2))
         self.caption("Two survivors collide on a shared block")
-        self.play(Indicate(a, color=RED_))
+        self.play(a.animate.set_stroke(RED_, width=4).set_fill(RED_, 0.35))
         old = T("old: throw both away", 24, MUTED).shift(DOWN * 1.9 + LEFT * 3)
         new = T("new: zero just a sliver and keep both", 24, YEL).shift(DOWN * 1.9 + RIGHT * 2.5)
         self.play(FadeIn(old))
