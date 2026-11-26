@@ -25,7 +25,7 @@ def M(s, size=44, color=FG):
 
 def read_time(text):
     """Seconds a viewer needs to read text that just appeared (~3 words/s + 1 s to notice)."""
-    return 1.0 + 0.33 * len(str(text).split())
+    return 0.6 + 0.12 * len(str(text).split())
 
 
 class Base(Scene):
@@ -37,9 +37,15 @@ class Base(Scene):
         texts = [a.mobject for a in anims if isinstance(a, Write)]
         if texts:
             n = sum(len(getattr(m, "tex_string", "") or getattr(m, "text", "") or "") for m in texts)
-            self.wait(min(3.0, max(1.2, 0.05 * n)))
+            self.wait(min(1.5, max(0.6, 0.03 * n)))
+
+    def step(self, name="step"):
+        """Start a new interactive step (a separately saved video section)."""
+        self.next_section(name=name)
 
     def caption(self, s, wait=None):
+        if self.cap is not None:
+            self.step(s)
         new = T(s, 28, FG).to_edge(DOWN, buff=0.45)
         if new.width > 12.5:
             new.scale_to_fit_width(12.5)
@@ -155,8 +161,10 @@ class Strassen(Base):
         rows.arrange_in_grid(2, 2, buff=(0.8, 0.3)).shift(DOWN * 1.2)
         self.caption("Each output block is a sum of two block products")
         for i, r in enumerate(rows):
+            if i:
+                self.step(f"row {i}")
             self.play(FadeIn(r, shift=UP * 0.1), Indicate(C[0][i], color=YEL), run_time=0.8)
-            self.wait(0.8)
+            self.wait(0.5)
         n8 = T("4 blocks × 2 products = 8 multiplications", 28, RED_).next_to(rows, DOWN, buff=0.35)
         self.play(FadeIn(n8))
         self.caption("Strassen found a way to use only 7")
@@ -168,6 +176,8 @@ class Strassen(Base):
         mlist = VGroup()
         self.caption("Each product multiplies a sum of A blocks by a sum of B blocks")
         for i, (aside, bside, _) in enumerate(STRASSEN_M):
+            if i > 1:
+                self.step(f"M{i + 1}")
             lights = []
             for k, sgn in aside.items():
                 lights.append(A.cell[k].animate.set_fill(YEL if sgn > 0 else RED_, 0.6))
@@ -181,7 +191,7 @@ class Strassen(Base):
                 tex.next_to(ab, RIGHT, buff=0.6).align_to(ab, UP)
             self.play(*lights, run_time=0.5)
             self.play(FadeIn(tex, shift=LEFT * 0.2), run_time=0.6)
-            self.wait(1.8 if i < 2 else 1.3)
+            self.wait(0.6)
             mlist.add(tex)
             self.play(*[c.animate.set_fill(BLU, 0.12) for c in A.cell.values()],
                       *[c.animate.set_fill(TEA, 0.12) for c in B.cell.values()], run_time=0.3)
@@ -196,6 +206,8 @@ class Strassen(Base):
 
         for ci, (cname, combo, target) in enumerate(STRASSEN_C):
             head_s = (cname + "=" + "".join(("+" if s > 0 else "-") + f"M_{{{m + 1}}}" for s, m in combo)).replace("=+", "=")
+            if ci:
+                self.step(cname)
             head = M(head_s, 42, YEL).next_to(ttl, DOWN, buff=0.35)
             self.play(Write(head))
             if ci == 0:
@@ -215,7 +227,7 @@ class Strassen(Base):
                 rws.scale_to_fit_width(12.5)
             for row in rws:
                 self.play(FadeIn(row, shift=UP * 0.1), run_time=0.6)
-                self.wait(0.9 if ci == 0 else 0.5)
+                self.wait(0.3)
             if ci == 0:
                 self.caption("Matching + and − terms cancel")
             # cancel pairs
@@ -263,7 +275,7 @@ class Strassen(Base):
         res = M(r"n = 2^k \;\Rightarrow\; 7^k = n^{\log_2 7} \approx n^{2.807}", 46, YEL).move_to(cnt)
         self.caption("Saving one product per level changes the exponent")
         self.play(ReplacementTransform(cnt, res))
-        self.wait(2.5)
+        self.wait(0.5)
 
 
 # 3 ------------------------------------------------------------------
@@ -299,7 +311,7 @@ class Pan(Base):
         self.caption("Plugged into the Strassen recursion")
         self.play(Write(res))
         self.play(Write(res2))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 4 ------------------------------------------------------------------
@@ -344,7 +356,7 @@ class Bini(Base):
         self.play(Flash(c0, color=YEL))
         res = M(r"\text{exact answer, only a constant factor more work} \Rightarrow \omega \le 2.78", 34, YEL).next_to(ax, UP, buff=0.15)
         self.play(Write(res))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 5 ------------------------------------------------------------------
@@ -375,7 +387,7 @@ class Schonhage(Base):
         self.wait(0.6)
         res = M(r"\omega \le 2.522", 50, YEL).next_to(ineq, RIGHT, buff=0.8)
         self.play(Write(res))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 6 ------------------------------------------------------------------
@@ -404,10 +416,12 @@ class Bundles(Base):
         self.wait(1)
         self.caption("A bigger bundle for the same cost moves the crossing left")
         for v, who in [(2.517, "Romani 1982: 2.517"), (2.496, "Coppersmith–Winograd 1981: 2.496")]:
+            if v < 2.5:
+                self.step(who)
             self.play(x0.animate.set_value(v), run_time=1.6)
             t = T(who, 26, YEL).to_corner(UR, buff=0.9).shift(DOWN * (0.0 if v > 2.5 else 0.5))
             self.play(FadeIn(t))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 7 ------------------------------------------------------------------
@@ -446,7 +460,7 @@ class Laser(Base):
         self.play(kept.animate.arrange(RIGHT, buff=0.35).move_to(UP * 0.3), run_time=1.2)
         res = M(r"M \cdot (\text{size})^{\omega/3} \le R^N \;\Rightarrow\; \omega \le 2.479", 44, YEL).shift(DOWN * 1.5)
         self.play(Write(res))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 8 ------------------------------------------------------------------
@@ -483,7 +497,7 @@ class CW90(Base):
         self.caption("In the set, that forces all three equal: only the diagonal survives")
         res = M(r"\text{CW tensor, border rank } q+2 \;\Rightarrow\; \omega \le 2.3755", 36, YEL).to_edge(DOWN, buff=1.0)
         self.play(Write(res))
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 9 ------------------------------------------------------------------
@@ -501,6 +515,8 @@ class Powers(Base):
         mark = None
         self.caption("Apply the laser to bigger and bigger powers")
         for i, (p, v, who) in enumerate(recs):
+            if 0 < i:
+                self.step(who)
             k = min(p, 16)
             new = VGroup(*[Line(sq.get_corner(UL) + RIGHT * 2.6 * t / k, sq.get_corner(DL) + RIGHT * 2.6 * t / k, stroke_width=1, color=BLU)
                            for t in range(1, k)],
@@ -520,7 +536,7 @@ class Powers(Base):
             lines, mark, plab = new, m, pl
             self.wait(0.4)
         self.caption("Huge bookkeeping, solved by computer. Gains in the 4th decimal")
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 10 -----------------------------------------------------------------
@@ -560,11 +576,12 @@ class Refined(Base):
         lab = T(recs[0][1], 26, YEL).next_to(d, UP)
         self.play(FadeIn(d), FadeIn(lab))
         for v, y in recs[1:]:
+            self.step(y)
             ghost = d.copy().set_opacity(0.3)
             self.add(ghost)
             self.play(d.animate.move_to(nl.n2p(v)), Transform(lab, T(y, 26, YEL).next_to(nl.n2p(v), UP, buff=0.3)), run_time=0.8)
         self.caption("Slow, steady progress. Then October 2026 happened")
-        self.wait(2)
+        self.wait(0.5)
 
 
 # 11 -----------------------------------------------------------------
@@ -628,4 +645,4 @@ class Packing(Base):
         g = M(r"\left(\tfrac{c+2}{c}\right)^{2d} \text{ gain} \;\Longrightarrow\; \omega \le \tfrac{9}{4}", 48, YEL).shift(DOWN * 2.0)
         self.caption("The savings multiply, down to a 9/4 block identity")
         self.play(Write(g))
-        self.wait(2.5)
+        self.wait(0.5)

@@ -1,0 +1,83 @@
+<!-- Stepper player: paste CSS into <style>, one markup block per scene (replace SCENE), JS once before </body>.
+     Needs color tokens --panel --line --bg --fg --muted --blue --yellow and --mono. -->
+<style>
+.stepper { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.screen { position: relative; }
+.screen video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--bg); cursor: pointer; }
+.start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; font: 500 15px var(--mono); color: var(--bg); background: var(--yellow); border: 0; border-radius: 6px; padding: 12px 22px; cursor: pointer; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px 6px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.bar button { display: inline-flex; align-items: center; gap: 4px; font: 500 14px var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; min-height: 40px; cursor: pointer; }
+.bar button.play { background: var(--blue); color: var(--bg); border-color: var(--blue); min-width: 84px; justify-content: center; }
+.bar button:disabled { opacity: 0.35; cursor: default; }
+.bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bar button:focus-visible, .dots button:focus-visible, .start:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.count { font-variant-numeric: tabular-nums; margin-left: auto; }
+.auto { display: inline-flex; align-items: center; gap: 6px; }
+.auto input { accent-color: var(--blue); width: 18px; height: 18px; }
+.dots { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 12px 12px; }
+.dots button { flex: 1 1 14px; min-width: 14px; max-width: 48px; height: 22px; border: 0; padding: 0; background: transparent; cursor: pointer; position: relative; }
+.dots button::after { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+.dots button.done::after { background: var(--blue); }
+.dots button.cur::after { background: var(--yellow); }
+</style>
+
+<div class="stepper" data-scene="SCENE">
+  <div class="screen"><video playsinline muted preload="none" poster="media/steps/SCENE/last.jpg" aria-label="Step-by-step animation"></video>
+    <button class="start" type="button">Start</button></div>
+  <div class="bar">
+    <button class="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+    <button class="play" type="button"><span>Play</span></button>
+    <button class="next" type="button" aria-label="Next step">Next<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span class="count">step 0 / 0</span>
+    <label class="auto"><input type="checkbox"> auto-advance</label>
+  </div>
+  <div class="dots"></div>
+</div>
+
+<script>
+(() => {
+  let man = {};
+  const els = [...document.querySelectorAll('.stepper')];
+  const setup = (el) => {
+    const scene = el.dataset.scene, steps = man[scene] || [], n = steps.length;
+    const v = el.querySelector('video'), start = el.querySelector('.start'), play = el.querySelector('.play'), lbl = play.querySelector('span');
+    const prev = el.querySelector('.prev'), next = el.querySelector('.next'), count = el.querySelector('.count'), auto = el.querySelector('.auto input');
+    const dotsBox = el.querySelector('.dots');
+    const base = `media/steps/${scene}/`, f = (k, ext) => base + String(k).padStart(2, '0') + ext;
+    let i = -1;
+    const dots = steps.map((s, k) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Go to step ${k + 1}`); b.onclick = () => go(k); dotsBox.appendChild(b); return b; });
+    const ui = () => {
+      count.textContent = `step ${Math.max(0, i + 1)} / ${n}`;
+      prev.disabled = i <= 0; next.disabled = i >= n - 1;
+      lbl.textContent = i < 0 ? 'Play' : v.ended ? 'Replay' : v.paused ? 'Play' : 'Pause';
+      dots.forEach((d, k) => { d.classList.toggle('done', k < i); d.classList.toggle('cur', k === i); });
+    };
+    const go = (k) => {
+      if (!n) return;
+      i = k; start.hidden = true;
+      v.poster = k > 0 ? f(k - 1, '.jpg') : '';
+      v.src = f(k, '.mp4');
+      v.play().catch(() => {});
+      if (k + 1 < n) { fetch(f(k + 1, '.mp4')).catch(() => {}); new Image().src = f(k, '.jpg'); }
+      ui();
+    };
+    const toggle = () => {
+      if (i < 0) return go(0);
+      if (v.ended) { v.currentTime = 0; v.play(); }
+      else if (v.paused) v.play(); else v.pause();
+    };
+    start.onclick = () => go(0);
+    play.onclick = toggle; v.onclick = toggle;
+    prev.onclick = () => go(Math.max(0, i - 1));
+    next.onclick = () => go(Math.min(n - 1, i + 1));
+    v.addEventListener('play', ui); v.addEventListener('pause', ui);
+    v.addEventListener('ended', () => { if (auto.checked && i < n - 1) go(i + 1); else ui(); });
+    el.tabIndex = -1;
+    el.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next.click(); if (e.key === 'ArrowLeft') prev.click(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } });
+    ui();
+  };
+  fetch('media/steps.json').then(r => r.json()).then(j => { man = j; els.forEach(setup); }).catch(() => {
+    els.forEach(el => { el.querySelector('.count').textContent = 'animation failed to load'; });
+  });
+})();
+</script>

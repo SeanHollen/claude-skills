@@ -5,7 +5,7 @@ description: Build a 3Blue1Brown-style visual explainer of a math, CS or science
 
 # 3b1b-style explainers
 
-The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one animation and as little text as possible. Sean has said he doesn't have time to read long text. **The animations carry the explanation, and the text only supports them.**
+The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one **step-through animation** and as little text as possible. The animation is a stepper, not a video (Sean, 2026-11-26): each step plays a short manim clip and then holds on its last frame. Sean taps Next when he's ready, and can also go Back, Replay, jump with the progress dots or turn on auto-advance. Sean has said he doesn't have time to read long text. **The animations carry the explanation, and the text only supports them.**
 
 ## 1. Understand the subject first
 
@@ -28,11 +28,13 @@ Patterns that work:
 - **A chart.** `Axes` or `NumberLine` with a moving dot for progress or record values.
 - **Elimination.** Fade most things to grey and keep the survivors in yellow.
 
-## 3. Pacing rules (Sean's feedback, 2026-11-26)
+## 3. Steps and pacing (Sean's feedback, 2026-11-26)
 
-- **Pause after every new piece of text.** `Base.caption()` waits `read_time()` (1 s + 0.33 s per word) automatically. `Base.play(Write(formula))` then waits 1.2 to 3 s. Never call `caption()` twice in a row without the first having been readable.
+- **One step = one idea.** Every `self.caption()` after the first starts a new step, and `self.step("name")` starts one without a caption. Add `step()` inside loops so each equation, product or record is its own step. For example, Strassen has 25 steps: one per M_i and one per output block.
+- Each step ends on a frame that makes sense on its own, because the player holds there until Next.
+- Inside a step there's a short reading pause after new text, handled automatically by `Base`.
 - Only one caption on screen at a time, at the bottom. The title stays at the top.
-- Hold the final frame for at least 2 s. It also becomes the poster image.
+- The last frame of the last step becomes the poster, so the section looks complete before anyone taps Start.
 - Keep each video to 20 to 60 s, except for a central algorithm or proof. **Show every equation step there** (Sean, 2026-11-26, about Strassen): build each formula on the picture one at a time, then expand and verify it (for example, cross out the terms that cancel). 2 to 3 min is fine. A summary slide of the final formulas is not enough. `Strassen` in `example_scenes.py` is the model.
 - Text must be readable at phone width. Caption size 28 and formulas 34 or larger, at 720p.
 
@@ -42,8 +44,8 @@ Manim Community is installed without root (details in `~/code/manim/CLAUDE.md`).
 
 Files in this skill's `lib/`:
 - `style.py`: color tokens, `T()` for text, `M()` for math, and the `Base` scene class (title, caption with automatic reading pauses, auto-wait after `Write`), plus `grid()`. Copy it next to your scene file and `from style import *`.
-- `build.sh`: renders every scene in parallel at 720p30 and copies `media/<Scene>.mp4` plus a last-frame `media/<Scene>.jpg` poster. Run it as `./build.sh scenes.py` or `./build.sh scenes.py "SceneA SceneB"`.
-- `sheet.sh`: makes a contact sheet of frames at 35%, 70% and the end of each video. Use at most 4 scenes per sheet.
+- `build.sh`: renders every scene in parallel at 720p30 with `--save_sections`, then writes `../media/steps/<Scene>/NN.mp4`, `NN.jpg` (the step's last frame), `last.jpg` and `../media/steps.json`. Run it as `FILE=scenes.py ./build.sh`, or add `SCENES="A B"` for a subset.
+- `stepper.html`: the player's CSS, the markup block per scene and the JS (it fetches `media/steps.json`). Copy it into the page.
 - `example_scenes.py`: 11 working scenes from the matmul explainer (grids, recursion tree, ε slider with interpolation, laser sweep, 3-AP-free hashing, polynomial packing strips). Copy patterns from it.
 
 Manim gotchas already hit:
@@ -54,17 +56,15 @@ Manim gotchas already hit:
 
 ## 5. Check before publishing
 
-Run `sheet.sh` on every scene and look at the sheets. Check for overlapping text, things running off the frame, a formula sitting on top of the caption, and empty frames. Fix and re-render only the broken scenes. One round of fixes is enough; don't loop.
+Look at the `NN.jpg` step-end frames, tiled with ffmpeg `xstack` at 640 px wide, 3 per row. Check for overlapping text, things running off the frame, a formula sitting on top of the caption, and empty frames. Fix and re-render only the broken scenes. One round of fixes is enough; don't loop.
 
 ## 6. Build and publish the page
 
 - Folder: `~/code/artifacts/<short-name>/` with `index.html`, `media/` (MP4 and JPG), `scenes/` (the scene file, `style.py`, `build.sh`) and `ARTIFACT.md`. This follows the global artifact rules.
 - Page style: dark blackboard look (the same tokens as `style.py`), a single column, Newsreader serif plus IBM Plex Mono.
-- Embed each video like this:
-  `<video src="media/X.mp4" poster="media/X.jpg" controls playsinline muted preload="none"></video>`
-  with CSS `width:100%; aspect-ratio:16/9`.
+- Embed each animation with the stepper block from `lib/stepper.html` (`data-scene="X"`).
 - Keep the text short: a heading and one or two sentences per section. Put details (pseudocode, caveats) after the video, never before it.
-- Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and `files` mapping each `media/X.mp4` and `media/X.jpg`. To update, publish again from the same `index.html` path.
+- Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/steps` and `media/steps.json` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and a `files` map of every file (make it with an os.walk script; a publish takes at most 255 files). Because of the file count, the gallery won't make a thumbnail automatically. To update, publish again from the same `index.html` path.
 - Commit in `~/code/artifacts` and give Sean the link on the last line.
 
-Reference builds: `~/code/artifacts/matmul-nine-fourths/` (canvas-only explainer) and `~/code/artifacts/matmul-algorithms/` (manim videos plus pseudocode).
+Reference builds: `~/code/artifacts/matmul-nine-fourths/` (canvas-only explainer) and `~/code/artifacts/matmul-algorithms/` (manim steppers plus pseudocode).
