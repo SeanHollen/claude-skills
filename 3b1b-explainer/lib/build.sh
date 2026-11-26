@@ -13,7 +13,7 @@ for s in $SCENES; do manim -qm --save_sections --disable_caching $FILE $s > logs
 wait
 OUTDIR=$OUT python3 - $SCENES <<'PY'
 import json, os, shutil, subprocess, sys
-out = "media/videos/${FILE%.py}/720p30/sections"
+out = os.environ["OUTDIR"]
 man_path = "../media/steps.json"
 man = json.load(open(man_path)) if os.path.exists(man_path) else {}
 for s in sys.argv[1:]:
