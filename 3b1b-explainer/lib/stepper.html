@@ -6,6 +6,7 @@
 .screen img.still { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--bg); }
 .screen video { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; opacity: 0; cursor: pointer; }
 .screen video.on { opacity: 1; }
+.screen.loading img.still { opacity: 0.55; transition: opacity .15s; }
 .start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; font: 500 15px var(--mono); color: var(--bg); background: var(--yellow); border: 0; border-radius: 6px; padding: 12px 22px; cursor: pointer; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px 6px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .bar button { display: inline-flex; align-items: center; gap: 4px; font: 500 14px var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; min-height: 40px; cursor: pointer; }
@@ -60,12 +61,22 @@
       lbl.textContent = running ? 'Pause' : (shown >= n - 1 && playing < 0 ? 'Replay' : 'Play');
       dots.forEach((d, k) => { d.classList.toggle('done', k < cur); d.classList.toggle('cur', k === cur); });
     };
+    // Preload every step picture once the animation is near the screen, so Next/Back swap instantly.
+    const screen = el.querySelector('.screen'), cache = [];
+    const preloadAll = () => { if (cache.length) return; [base + 'first.jpg', ...steps.map((_, k) => f(k, '.jpg'))].forEach(u => { const im = new Image(); im.src = u; cache.push(im); }); };
+    new IntersectionObserver((es, ob) => { if (es[0].isIntersecting) { preloadAll(); ob.disconnect(); } }, { rootMargin: '800px 0px' }).observe(el);
+    const setStill = (src) => {
+      still.src = src;
+      if (still.complete && still.naturalWidth) screen.classList.remove('loading');
+      else screen.classList.add('loading');
+    };
+    still.addEventListener('load', () => screen.classList.remove('loading'));
     const stopClip = () => { running = false; v.pause(); v.classList.remove('on'); playing = -1; };
     const jump = (k) => {                       // paused: show the end picture of step k
       stopClip();
       shown = Math.max(-1, Math.min(n - 1, k));
-      still.src = endImg(shown);
-      if (shown + 1 < n) new Image().src = endImg(shown + 1);
+      preloadAll();
+      setStill(endImg(shown));
       ui();
     };
     const playStep = (k) => {                   // animate step k (from the end of step k-1)
