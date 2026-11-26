@@ -5,7 +5,7 @@ description: Build a 3Blue1Brown-style visual explainer of a math, CS or science
 
 # 3b1b-style explainers
 
-The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one **step-through animation** and as little text as possible. The animation is a stepper, not a video (Sean, 2026-11-26): each step plays a short manim clip and then holds on its last frame. Sean taps Next when he's ready, and can also go Back, Replay, jump with the progress dots or turn on auto-advance. Sean has said he doesn't have time to read long text. **The animations carry the explanation, and the text only supports them.**
+The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one **step-through animation** and as little text as possible. The animation is a stepper, not a video (Sean, 2026-11-26). It has two modes. **Next / Back** (and the progress dots) jump straight to a step's finished picture with nothing playing, so Sean can read everything while it stays paused. **Play** animates from the current step and keeps going through the steps until he taps Pause.
 
 ## 1. Understand the subject first
 

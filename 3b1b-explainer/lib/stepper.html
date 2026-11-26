@@ -24,62 +24,74 @@
 </style>
 
 <div class="stepper" data-scene="SCENE">
-  <div class="screen"><img class="still" alt="" src="media/steps/SCENE/last.jpg"><video playsinline muted preload="none" aria-label="Step-by-step animation"></video>
-    <button class="start" type="button">Start</button></div>
+  <div class="screen"><img class="still" alt="" src="media/steps/SCENE/first.jpg"><video playsinline muted preload="none" aria-label="Step-by-step animation"></video></div>
   <div class="bar">
     <button class="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
     <button class="play" type="button"><span>Play</span></button>
     <button class="next" type="button" aria-label="Next step">Next<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <span class="count">step 0 / 0</span>
-    <label class="auto"><input type="checkbox"> auto-advance</label>
   </div>
   <div class="dots"></div>
 </div>
 
 <script>
 (() => {
+  // Two ways to use each animation:
+  //  - Next / Back / dots: jump to the finished picture of a step, nothing plays.
+  //  - Play: animate from the current step onward, continuing until Pause or the end.
   let man = {};
   const els = [...document.querySelectorAll('.stepper')];
   const setup = (el) => {
     const scene = el.dataset.scene, steps = man[scene] || [], n = steps.length;
-    const v = el.querySelector('video'), start = el.querySelector('.start'), play = el.querySelector('.play'), lbl = play.querySelector('span');
-    const prev = el.querySelector('.prev'), next = el.querySelector('.next'), count = el.querySelector('.count'), auto = el.querySelector('.auto input');
+    const v = el.querySelector('video'), still = el.querySelector('.still');
+    const play = el.querySelector('.play'), lbl = play.querySelector('span');
+    const prev = el.querySelector('.prev'), next = el.querySelector('.next'), count = el.querySelector('.count');
     const dotsBox = el.querySelector('.dots');
     const base = `media/steps/${scene}/`, f = (k, ext) => base + String(k).padStart(2, '0') + ext;
-    let i = -1;
-    const dots = steps.map((s, k) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Go to step ${k + 1}`); b.onclick = () => go(k); dotsBox.appendChild(b); return b; });
+    const endImg = (k) => k < 0 ? base + 'first.jpg' : f(k, '.jpg');
+    let shown = -1;        // index of the last completed step on screen (-1 = start)
+    let playing = -1;      // index of the step whose clip is loaded (-1 = none)
+    let running = false;   // Play mode on
+    const dots = steps.map((_, k) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Go to step ${k + 1}`); b.onclick = () => jump(k); dotsBox.appendChild(b); return b; });
     const ui = () => {
-      count.textContent = `step ${Math.max(0, i + 1)} / ${n}`;
-      prev.disabled = i <= 0; next.disabled = i >= n - 1;
-      lbl.textContent = i < 0 ? 'Play' : v.ended ? 'Replay' : v.paused ? 'Play' : 'Pause';
-      dots.forEach((d, k) => { d.classList.toggle('done', k < i); d.classList.toggle('cur', k === i); });
+      const cur = playing >= 0 ? playing : shown;
+      count.textContent = `step ${cur + 1} / ${n}`;
+      prev.disabled = cur < 0; next.disabled = cur >= n - 1;
+      lbl.textContent = running ? 'Pause' : (shown >= n - 1 && playing < 0 ? 'Replay' : 'Play');
+      dots.forEach((d, k) => { d.classList.toggle('done', k < cur); d.classList.toggle('cur', k === cur); });
     };
-    const still = el.querySelector('.still');
-    const showStill = (src) => { still.src = src; v.classList.remove('on'); };
-    const go = (k) => {
-      if (!n) return;
-      i = k; start.hidden = true;
-      showStill(k > 0 ? f(k - 1, '.jpg') : base + 'first.jpg');   // this step's starting picture
+    const stopClip = () => { running = false; v.pause(); v.classList.remove('on'); playing = -1; };
+    const jump = (k) => {                       // paused: show the end picture of step k
+      stopClip();
+      shown = Math.max(-1, Math.min(n - 1, k));
+      still.src = endImg(shown);
+      if (shown + 1 < n) new Image().src = endImg(shown + 1);
+      ui();
+    };
+    const playStep = (k) => {                   // animate step k (from the end of step k-1)
+      playing = k; still.src = endImg(k - 1);
+      v.classList.remove('on');
       v.src = f(k, '.mp4');
-      v.play().catch(() => { showStill(f(k, '.jpg')); ui(); });   // can't play: show the step's result
-      if (k + 1 < n) { fetch(f(k + 1, '.mp4')).catch(() => {}); new Image().src = f(k, '.jpg'); }
+      v.play().catch(() => { jump(k); });       // can't play: just show its result
+      if (k + 1 < n) fetch(f(k + 1, '.mp4')).catch(() => {});
       ui();
     };
     const toggle = () => {
-      if (i < 0) return go(0);
-      if (v.ended) { v.currentTime = 0; v.play().catch(() => {}); }
-      else if (v.paused) v.play(); else v.pause();
+      if (!n) return;
+      if (running) { running = false; v.pause(); ui(); return; }
+      running = true;
+      if (playing >= 0 && !v.ended) { v.play().catch(() => {}); ui(); return; }   // resume mid-step
+      playStep(shown >= n - 1 ? 0 : shown + 1);                                    // next step (or restart)
     };
-    start.onclick = () => go(0);
-    play.onclick = toggle; v.onclick = toggle; still.onclick = () => { if (i >= 0) toggle(); };
-    prev.onclick = () => go(Math.max(0, i - 1));
-    next.onclick = () => go(Math.min(n - 1, i + 1));
-    v.addEventListener('play', ui); v.addEventListener('pause', ui);
+    play.onclick = toggle; v.onclick = toggle; still.onclick = toggle;
+    prev.onclick = () => jump((playing >= 0 ? playing : shown) - 1);
+    next.onclick = () => jump(playing >= 0 ? playing : shown + 1);   // mid-step: finish this step first
     v.addEventListener('playing', () => v.classList.add('on'));
-    v.addEventListener('error', () => { if (i >= 0) showStill(f(i, '.jpg')); ui(); });
+    v.addEventListener('error', () => { if (playing >= 0) jump(playing); });
     v.addEventListener('ended', () => {
-      still.src = f(i, '.jpg');                   // hold the step's final picture
-      if (auto.checked && i < n - 1) go(i + 1); else ui();
+      const k = playing; shown = k; still.src = endImg(k); playing = -1;
+      if (running && k < n - 1) playStep(k + 1);
+      else { running = false; ui(); }
     });
     el.tabIndex = -1;
     el.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next.click(); if (e.key === 'ArrowLeft') prev.click(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } });
