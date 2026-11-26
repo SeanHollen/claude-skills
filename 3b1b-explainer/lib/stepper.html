@@ -3,7 +3,9 @@
 <style>
 .stepper { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .screen { position: relative; }
-.screen video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--bg); cursor: pointer; }
+.screen img.still { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--bg); }
+.screen video { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; opacity: 0; cursor: pointer; }
+.screen video.on { opacity: 1; }
 .start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; font: 500 15px var(--mono); color: var(--bg); background: var(--yellow); border: 0; border-radius: 6px; padding: 12px 22px; cursor: pointer; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px 6px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .bar button { display: inline-flex; align-items: center; gap: 4px; font: 500 14px var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; min-height: 40px; cursor: pointer; }
@@ -22,7 +24,7 @@
 </style>
 
 <div class="stepper" data-scene="SCENE">
-  <div class="screen"><video playsinline muted preload="none" poster="media/steps/SCENE/last.jpg" aria-label="Step-by-step animation"></video>
+  <div class="screen"><img class="still" alt="" src="media/steps/SCENE/last.jpg"><video playsinline muted preload="none" aria-label="Step-by-step animation"></video>
     <button class="start" type="button">Start</button></div>
   <div class="bar">
     <button class="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
@@ -52,26 +54,33 @@
       lbl.textContent = i < 0 ? 'Play' : v.ended ? 'Replay' : v.paused ? 'Play' : 'Pause';
       dots.forEach((d, k) => { d.classList.toggle('done', k < i); d.classList.toggle('cur', k === i); });
     };
+    const still = el.querySelector('.still');
+    const showStill = (src) => { still.src = src; v.classList.remove('on'); };
     const go = (k) => {
       if (!n) return;
       i = k; start.hidden = true;
-      v.poster = k > 0 ? f(k - 1, '.jpg') : '';
+      showStill(k > 0 ? f(k - 1, '.jpg') : base + 'first.jpg');   // this step's starting picture
       v.src = f(k, '.mp4');
-      v.play().catch(() => {});
+      v.play().catch(() => { showStill(f(k, '.jpg')); ui(); });   // can't play: show the step's result
       if (k + 1 < n) { fetch(f(k + 1, '.mp4')).catch(() => {}); new Image().src = f(k, '.jpg'); }
       ui();
     };
     const toggle = () => {
       if (i < 0) return go(0);
-      if (v.ended) { v.currentTime = 0; v.play(); }
+      if (v.ended) { v.currentTime = 0; v.play().catch(() => {}); }
       else if (v.paused) v.play(); else v.pause();
     };
     start.onclick = () => go(0);
-    play.onclick = toggle; v.onclick = toggle;
+    play.onclick = toggle; v.onclick = toggle; still.onclick = () => { if (i >= 0) toggle(); };
     prev.onclick = () => go(Math.max(0, i - 1));
     next.onclick = () => go(Math.min(n - 1, i + 1));
     v.addEventListener('play', ui); v.addEventListener('pause', ui);
-    v.addEventListener('ended', () => { if (auto.checked && i < n - 1) go(i + 1); else ui(); });
+    v.addEventListener('playing', () => v.classList.add('on'));
+    v.addEventListener('error', () => { if (i >= 0) showStill(f(i, '.jpg')); ui(); });
+    v.addEventListener('ended', () => {
+      still.src = f(i, '.jpg');                   // hold the step's final picture
+      if (auto.checked && i < n - 1) go(i + 1); else ui();
+    });
     el.tabIndex = -1;
     el.addEventListener('keydown', e => { if (e.key === 'ArrowRight') next.click(); if (e.key === 'ArrowLeft') prev.click(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } });
     ui();

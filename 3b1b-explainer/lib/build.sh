@@ -26,10 +26,13 @@ for s in sys.argv[1:]:
     steps = []
     for i, x in enumerate(secs):
         src = os.path.join(out, x["video"])
-        shutil.copy(src, f"{d}/{i:02d}.mp4")
+        # re-encode: clean H.264 + faststart so iPhone Safari plays each clip reliably
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p",
+                        "-crf", "26", "-preset", "veryfast", "-movflags", "+faststart", "-an", f"{d}/{i:02d}.mp4"], check=True)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-0.1", "-i", src, "-frames:v", "1", "-q:v", "5", f"{d}/{i:02d}.jpg"], check=True)
         steps.append({"t": "" if x["name"] == "autocreated" else x["name"], "d": round(float(x["duration"]), 2)})
     shutil.copy(f"{d}/{len(steps) - 1:02d}.jpg", f"{d}/last.jpg")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/00.mp4", "-frames:v", "1", "-q:v", "5", f"{d}/first.jpg"], check=True)
     man[s] = steps
     print(f"ok {s}: {len(steps)} steps, {sum(t['d'] for t in steps):.0f}s")
 json.dump(man, open(man_path, "w"), ensure_ascii=False, indent=1)

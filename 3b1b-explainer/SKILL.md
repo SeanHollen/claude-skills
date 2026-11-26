@@ -30,8 +30,9 @@ Patterns that work:
 
 ## 3. Steps and pacing (Sean's feedback, 2026-11-26)
 
-- **One step = one idea.** Every `self.caption()` after the first starts a new step, and `self.step("name")` starts one without a caption. Add `step()` inside loops so each equation, product or record is its own step. For example, Strassen has 25 steps: one per M_i and one per output block.
-- Each step ends on a frame that makes sense on its own, because the player holds there until Next.
+- **Aim for about 20 steps per animation** (Sean, 2026-11-26: "I expect like 20 keyframes, not 4"). `Base` makes every `self.play()` its own step automatically. A `title()` or `caption()` joins the play right after it. `self.wait()` is never a step. A pure `FadeOut` never ends a step, because it joins the next one. Use `with self.group():` to merge a burst of quick plays into one step, and `self.step()` to force a break. For a long, carefully staged scene, set `auto = False` and place `self.step()` by hand (see `Strassen`).
+- **Split simultaneous animations into separate plays** to get more steps: one row at a time, one term at a time, one arc at a time.
+- **Every step must end on a frame with content** (Sean: "each keyframe should have content"). After `build.sh`, run the blank-frame check below and fix any step whose end frame is empty, usually by moving a clear-out into the next step.
 - Inside a step there's a short reading pause after new text, handled automatically by `Base`.
 - Only one caption on screen at a time, at the bottom. The title stays at the top.
 - The last frame of the last step becomes the poster, so the section looks complete before anyone taps Start.
@@ -45,7 +46,7 @@ Manim Community is installed without root (details in `~/code/manim/CLAUDE.md`).
 Files in this skill's `lib/`:
 - `style.py`: color tokens, `T()` for text, `M()` for math, and the `Base` scene class (title, caption with automatic reading pauses, auto-wait after `Write`), plus `grid()`. Copy it next to your scene file and `from style import *`.
 - `build.sh`: renders every scene in parallel at 720p30 with `--save_sections`, then writes `../media/steps/<Scene>/NN.mp4`, `NN.jpg` (the step's last frame), `last.jpg` and `../media/steps.json`. Run it as `FILE=scenes.py ./build.sh`, or add `SCENES="A B"` for a subset.
-- `stepper.html`: the player's CSS, the markup block per scene and the JS (it fetches `media/steps.json`). Copy it into the page.
+- `stepper.html`: the player's CSS, the markup block per scene and the JS (it fetches `media/steps.json`). Copy it into the page. It layers the clip over a still image: the step's starting frame while the clip loads, and its end frame once the clip ends or fails. So a step never shows a blank screen, even when iPhone Safari is slow to start the clip. `build.sh` re-encodes each clip (H.264 Main, yuv420p, faststart) for the same reason.
 - `example_scenes.py`: 11 working scenes from the matmul explainer (grids, recursion tree, ε slider with interpolation, laser sweep, 3-AP-free hashing, polynomial packing strips). Copy patterns from it.
 
 Manim gotchas already hit:
@@ -56,7 +57,7 @@ Manim gotchas already hit:
 
 ## 5. Check before publishing
 
-Look at the `NN.jpg` step-end frames, tiled with ffmpeg `xstack` at 640 px wide, 3 per row. Check for overlapping text, things running off the frame, a formula sitting on top of the caption, and empty frames. Fix and re-render only the broken scenes. One round of fixes is enough; don't loop.
+Tile each scene's `NN.jpg` step-end frames with ffmpeg (`-pattern_type glob -i 'Scene/[0-9]*.jpg' -vf "scale=320:-1,tile=6x4"`) and look at them. Then flag nearly empty end frames with PIL from the manim env: crop away the title and caption bands, and flag the frame if its max brightness is below 120. Check for overlapping text, things running off the frame, a formula sitting on top of the caption, and empty frames. Fix and re-render only the broken scenes. One round of fixes is enough; don't loop.
 
 ## 6. Build and publish the page
 
@@ -64,7 +65,7 @@ Look at the `NN.jpg` step-end frames, tiled with ffmpeg `xstack` at 640 px wide,
 - Page style: dark blackboard look (the same tokens as `style.py`), a single column, Newsreader serif plus IBM Plex Mono.
 - Embed each animation with the stepper block from `lib/stepper.html` (`data-scene="X"`).
 - Keep the text short: a heading and one or two sentences per section. Put details (pseudocode, caveats) after the video, never before it.
-- Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/steps` and `media/steps.json` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and a `files` map of every file (make it with an os.walk script; a publish takes at most 255 files). Because of the file count, the gallery won't make a thumbnail automatically. To update, publish again from the same `index.html` path.
+- Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/steps` and `media/steps.json` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and a `files` map of every file (make it with an os.walk script). A publish takes at most 255 files, so split bigger sets across 2 publishes to the same path.. Because of the file count, the gallery won't make a thumbnail automatically. To update, publish again from the same `index.html` path.
 - Commit in `~/code/artifacts` and give Sean the link on the last line.
 
 Reference builds: `~/code/artifacts/matmul-nine-fourths/` (canvas-only explainer) and `~/code/artifacts/matmul-algorithms/` (manim steppers plus pseudocode).
