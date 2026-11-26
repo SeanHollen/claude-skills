@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 FILE=${1:-scenes.py}
 SCENES=${2:-$(grep -oP '^class \K\w+(?=\((Base|Scene)\))' "$FILE" | grep -v '^Base$' | tr '\n' ' ')}
 mkdir -p ../media logs
+for s in $SCENES; do rm -f "media/videos/$(basename "${FILE:-algos.py}" .py)/720p30/$s.mp4"; done
 for s in $SCENES; do manim -qm --disable_caching "$FILE" "$s" > "logs/$s.log" 2>&1 & done
 wait
 stem=$(basename "$FILE" .py)

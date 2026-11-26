@@ -33,7 +33,7 @@ Patterns that work:
 - **Pause after every new piece of text.** `Base.caption()` waits `read_time()` (1 s + 0.33 s per word) automatically. `Base.play(Write(formula))` then waits 1.2 to 3 s. Never call `caption()` twice in a row without the first having been readable.
 - Only one caption on screen at a time, at the bottom. The title stays at the top.
 - Hold the final frame for at least 2 s. It also becomes the poster image.
-- Keep each video to 20 to 60 s. If a step needs more, split it into two scenes.
+- Keep each video to 20 to 60 s, except for a central algorithm or proof. **Show every equation step there** (Sean, 2026-11-26, about Strassen): build each formula on the picture one at a time, then expand and verify it (for example, cross out the terms that cancel). 2 to 3 min is fine. A summary slide of the final formulas is not enough. `Strassen` in `example_scenes.py` is the model.
 - Text must be readable at phone width. Caption size 28 and formulas 34 or larger, at 720p.
 
 ## 4. Tools

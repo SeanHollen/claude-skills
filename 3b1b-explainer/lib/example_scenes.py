@@ -109,37 +109,144 @@ class Schoolbook(Base):
 
 
 # 2 ------------------------------------------------------------------
+# Strassen's 7 products, as (A-side {block: sign}, B-side {block: sign}, expansion [(sign, a, b)])
+STRASSEN_M = [
+    ({"11": 1, "22": 1}, {"11": 1, "22": 1}, [(1, "11", "11"), (1, "11", "22"), (1, "22", "11"), (1, "22", "22")]),
+    ({"21": 1, "22": 1}, {"11": 1}, [(1, "21", "11"), (1, "22", "11")]),
+    ({"11": 1}, {"12": 1, "22": -1}, [(1, "11", "12"), (-1, "11", "22")]),
+    ({"22": 1}, {"21": 1, "11": -1}, [(1, "22", "21"), (-1, "22", "11")]),
+    ({"11": 1, "12": 1}, {"22": 1}, [(1, "11", "22"), (1, "12", "22")]),
+    ({"21": 1, "11": -1}, {"11": 1, "12": 1}, [(1, "21", "11"), (1, "21", "12"), (-1, "11", "11"), (-1, "11", "12")]),
+    ({"12": 1, "22": -1}, {"21": 1, "22": 1}, [(1, "12", "21"), (1, "12", "22"), (-1, "22", "21"), (-1, "22", "22")]),
+]
+STRASSEN_TEX = [
+    r"M_1=(A_{11}+A_{22})(B_{11}+B_{22})", r"M_2=(A_{21}+A_{22})\,B_{11}", r"M_3=A_{11}\,(B_{12}-B_{22})",
+    r"M_4=A_{22}\,(B_{21}-B_{11})", r"M_5=(A_{11}+A_{12})\,B_{22}", r"M_6=(A_{21}-A_{11})(B_{11}+B_{12})",
+    r"M_7=(A_{12}-A_{22})(B_{21}+B_{22})"]
+# Output blocks: (name, [(sign, M index)], target expansion tex)
+STRASSEN_C = [
+    ("C_{11}", [(1, 0), (1, 3), (-1, 4), (1, 6)], r"A_{11}B_{11}+A_{12}B_{21}"),
+    ("C_{12}", [(1, 2), (1, 4)], r"A_{11}B_{12}+A_{12}B_{22}"),
+    ("C_{21}", [(1, 1), (1, 3)], r"A_{21}B_{11}+A_{22}B_{21}"),
+    ("C_{22}", [(1, 0), (-1, 1), (1, 2), (1, 5)], r"A_{21}B_{12}+A_{22}B_{22}"),
+]
+
+
 class Strassen(Base):
+    def blocks(self, name, color, side=0.95):
+        sq = VGroup(*[Square(side, stroke_color=color, fill_color=color, fill_opacity=0.12) for _ in range(4)]).arrange_in_grid(2, 2, buff=0.05)
+        keys = ["11", "12", "21", "22"]
+        labs = VGroup(*[M(f"{name}_{{{k}}}", 30, color).move_to(sq[i]) for i, k in enumerate(keys)])
+        g = VGroup(sq, labs)
+        g.cell = {k: sq[i] for i, k in enumerate(keys)}
+        return g
+
     def construct(self):
         ttl = self.title("Strassen: 7 block products instead of 8")
 
-        def blocks(name, color):
-            sq = VGroup(*[Square(1.0, stroke_color=color, fill_color=color, fill_opacity=0.15) for _ in range(4)]).arrange_in_grid(2, 2, buff=0.05)
-            labs = VGroup(*[M(f"{name}_{{{r}{c}}}", 32, color).move_to(sq[2 * (r - 1) + (c - 1)]) for r in (1, 2) for c in (1, 2)])
-            return VGroup(sq, labs)
-        A, B = blocks("A", BLU), blocks("B", TEA)
-        grp = VGroup(A, M(r"\times"), B).arrange(RIGHT, buff=0.4).shift(LEFT * 3.6 + UP * 0.3)
-        self.play(FadeIn(grp))
+        # --- Part 1: the obvious way --------------------------------------
+        A, B = self.blocks("A", BLU), self.blocks("B", TEA)
+        C = self.blocks("C", YEL)
+        top = VGroup(A, M(r"\times"), B, M("="), C).arrange(RIGHT, buff=0.35).shift(UP * 1.5)
+        self.play(FadeIn(top))
         self.caption("Split each matrix into four blocks")
-        eight = VGroup(*[M(s, 32) for s in [r"A_{11}B_{11}", r"A_{12}B_{21}", r"A_{11}B_{12}", r"A_{12}B_{22}",
-                                              r"A_{21}B_{11}", r"A_{22}B_{21}", r"A_{21}B_{12}", r"A_{22}B_{22}"]])
-        eight.arrange_in_grid(4, 2, buff=(0.6, 0.25)).shift(RIGHT * 3.2 + UP * 0.3)
-        self.caption("The obvious way needs 8 block products")
-        self.play(LaggedStart(*[FadeIn(e, shift=LEFT * 0.2) for e in eight], lag_ratio=0.1))
-        self.wait(0.6)
-        seven = VGroup(*[M(s, 28) for s in [
-            r"M_1=(A_{11}+A_{22})(B_{11}+B_{22})", r"M_2=(A_{21}+A_{22})B_{11}", r"M_3=A_{11}(B_{12}-B_{22})",
-            r"M_4=A_{22}(B_{21}-B_{11})", r"M_5=(A_{11}+A_{12})B_{22}", r"M_6=(A_{21}-A_{11})(B_{11}+B_{12})",
-            r"M_7=(A_{12}-A_{22})(B_{21}+B_{22})"]]).arrange(DOWN, aligned_edge=LEFT, buff=0.14).shift(RIGHT * 2.6 + UP * 0.3)
-        for s in seven: s[0][:2].set_color(YEL)
-        self.caption("Strassen: 7 products of sums of blocks")
-        self.play(FadeOut(eight), LaggedStart(*[Write(s) for s in seven], lag_ratio=0.15), run_time=3)
-        c11 = M(r"C_{11}=M_1+M_4-M_5+M_7", 32, YEL).next_to(grp, DOWN, buff=0.5)
-        self.caption("Add and subtract them to get every output block")
-        self.play(Write(c11))
-        self.wait(1)
-        self.play(FadeOut(VGroup(grp, seven, c11)))
-        # recursion tree
+        rows = VGroup(*[M(s, 36) for s in [r"C_{11}=A_{11}B_{11}+A_{12}B_{21}", r"C_{12}=A_{11}B_{12}+A_{12}B_{22}",
+                                            r"C_{21}=A_{21}B_{11}+A_{22}B_{21}", r"C_{22}=A_{21}B_{12}+A_{22}B_{22}"]])
+        rows.arrange_in_grid(2, 2, buff=(0.8, 0.3)).shift(DOWN * 1.2)
+        self.caption("Each output block is a sum of two block products")
+        for i, r in enumerate(rows):
+            self.play(FadeIn(r, shift=UP * 0.1), Indicate(C[0][i], color=YEL), run_time=0.8)
+            self.wait(0.8)
+        n8 = T("4 blocks × 2 products = 8 multiplications", 28, RED_).next_to(rows, DOWN, buff=0.35)
+        self.play(FadeIn(n8))
+        self.caption("Strassen found a way to use only 7")
+        self.play(FadeOut(VGroup(rows, n8, C, top[3])))
+
+        # --- Part 2: build each M_i on the blocks ---------------------------
+        ab = VGroup(A, top[1], B)
+        self.play(ab.animate.scale(0.8).to_corner(UL, buff=0.5).shift(DOWN * 0.7))
+        mlist = VGroup()
+        self.caption("Each product multiplies a sum of A blocks by a sum of B blocks")
+        for i, (aside, bside, _) in enumerate(STRASSEN_M):
+            lights = []
+            for k, sgn in aside.items():
+                lights.append(A.cell[k].animate.set_fill(YEL if sgn > 0 else RED_, 0.6))
+            for k, sgn in bside.items():
+                lights.append(B.cell[k].animate.set_fill(YEL if sgn > 0 else RED_, 0.6))
+            tex = M(STRASSEN_TEX[i], 32)
+            tex[0][:2].set_color(YEL)
+            if mlist:
+                tex.next_to(mlist, DOWN, aligned_edge=LEFT, buff=0.16)
+            else:
+                tex.next_to(ab, RIGHT, buff=0.6).align_to(ab, UP)
+            self.play(*lights, run_time=0.5)
+            self.play(FadeIn(tex, shift=LEFT * 0.2), run_time=0.6)
+            self.wait(1.8 if i < 2 else 1.3)
+            mlist.add(tex)
+            self.play(*[c.animate.set_fill(BLU, 0.12) for c in A.cell.values()],
+                      *[c.animate.set_fill(TEA, 0.12) for c in B.cell.values()], run_time=0.3)
+            if i == 0:
+                self.caption("Yellow = add the block, red = subtract it")
+        self.caption("Only 7 multiplications. Now combine them")
+        self.play(FadeOut(VGroup(ab, mlist)))
+
+        # --- Part 3: expand each C block and watch terms cancel --------------
+        def term_tex(sign, a, b):
+            return M(("+" if sign > 0 else "-") + f"A_{{{a}}}B_{{{b}}}", 36)
+
+        for ci, (cname, combo, target) in enumerate(STRASSEN_C):
+            head_s = (cname + "=" + "".join(("+" if s > 0 else "-") + f"M_{{{m + 1}}}" for s, m in combo)).replace("=+", "=")
+            head = M(head_s, 42, YEL).next_to(ttl, DOWN, buff=0.35)
+            self.play(Write(head))
+            if ci == 0:
+                self.caption("Write out each M and expand the products")
+            # rows of expanded terms
+            rws = VGroup()
+            terms = []  # (signed, a, b, mobject)
+            for s, m in combo:
+                lab = M(("+" if s > 0 else "-") + f"M_{{{m + 1}}}:", 36, MUTED)
+                ts = [term_tex(s * t[0], t[1], t[2]) for t in STRASSEN_M[m][2]]
+                row = VGroup(lab, *ts).arrange(RIGHT, buff=0.25)
+                rws.add(row)
+                for t, mob in zip(STRASSEN_M[m][2], ts):
+                    terms.append([s * t[0], t[1], t[2], mob])
+            rws.arrange(DOWN, aligned_edge=LEFT, buff=0.28).next_to(head, DOWN, buff=0.4)
+            if rws.width > 12.5:
+                rws.scale_to_fit_width(12.5)
+            for row in rws:
+                self.play(FadeIn(row, shift=UP * 0.1), run_time=0.6)
+                self.wait(0.9 if ci == 0 else 0.5)
+            if ci == 0:
+                self.caption("Matching + and − terms cancel")
+            # cancel pairs
+            used = set()
+            for i, tt in enumerate(terms):
+                si, ai, bi, mi = tt[:4]
+                if i in used:
+                    continue
+                for j in range(i + 1, len(terms)):
+                    sj, aj, bj, mj = terms[j][:4]
+                    if j not in used and ai == aj and bi == bj and si == -sj:
+                        used |= {i, j}
+                        l1 = Line(mi.get_left(), mi.get_right(), color=RED_, stroke_width=4)
+                        l2 = Line(mj.get_left(), mj.get_right(), color=RED_, stroke_width=4)
+                        self.play(Indicate(mi, color=RED_), Indicate(mj, color=RED_), run_time=0.5 if ci == 0 else 0.35)
+                        self.play(Create(l1), Create(l2), mi.animate.set_opacity(0.25), mj.animate.set_opacity(0.25),
+                                  run_time=0.5 if ci == 0 else 0.35)
+                        self.add(l1, l2)
+                        terms[i].append(l1); terms[j].append(l2)
+                        break
+            keep = [t[3] for k, t in enumerate(terms) if k not in used]
+            self.play(*[k.animate.set_color(TEA) for k in keep])
+            res = M(cname + "=" + target, 42, TEA).next_to(rws, DOWN, buff=0.45)
+            check = T("matches", 28, TEA).next_to(res, RIGHT, buff=0.3)
+            self.caption("What's left is exactly the right answer" if ci == 0 else f"Only the right terms survive", None)
+            self.play(TransformFromCopy(VGroup(*keep), res[0]), run_time=1.0)
+            self.play(FadeIn(check))
+            self.wait(1.5)
+            self.play(FadeOut(VGroup(head, rws, res, check, *[x for t in terms for x in t[4:]])))
+
+        # --- Part 4: recursion ------------------------------------------------
         self.caption("Then do the same trick inside each of the 7 products")
         root = Dot(UP * 2.2, radius=0.12, color=YEL)
         lvl1 = VGroup(*[Dot(radius=0.09, color=YEL) for _ in range(7)]).arrange(RIGHT, buff=1.2).shift(UP * 0.9)
@@ -153,11 +260,10 @@ class Strassen(Base):
         self.play(Create(e2), FadeIn(lvl2), run_time=1.2)
         cnt = M(r"1 \;\to\; 7 \;\to\; 49 \;\to\; \dots \;\to\; 7^k", 40).next_to(lvl2, DOWN, buff=0.4)
         self.play(Write(cnt))
-        self.wait(0.5)
         res = M(r"n = 2^k \;\Rightarrow\; 7^k = n^{\log_2 7} \approx n^{2.807}", 46, YEL).move_to(cnt)
         self.caption("Saving one product per level changes the exponent")
         self.play(ReplacementTransform(cnt, res))
-        self.wait(2)
+        self.wait(2.5)
 
 
 # 3 ------------------------------------------------------------------
