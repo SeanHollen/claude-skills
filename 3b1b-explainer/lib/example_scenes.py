@@ -1,0 +1,525 @@
+"""Manim scenes for the Matmul Pseudocode page, one per algorithm.
+Render: cd scenes && manim -qm algos.py  (all scenes), see build.sh."""
+from manim import *
+import numpy as np
+
+BG = "#0e0f12"
+FG = "#e9e4dc"
+MUTED = "#9a958d"
+BLU = "#58c4dd"
+YEL = "#f6d860"
+TEA = "#5cd0b3"
+RED_ = "#fc6255"
+GRY = "#2a2d35"
+
+config.background_color = BG
+
+
+def T(s, size=30, color=FG):
+    return Text(s, font_size=size, color=color, font="DejaVu Sans")
+
+
+def M(s, size=44, color=FG):
+    return MathTex(s, font_size=size, color=color)
+
+
+def read_time(text):
+    """Seconds a viewer needs to read text that just appeared (~3 words/s + 1 s to notice)."""
+    return 1.0 + 0.33 * len(str(text).split())
+
+
+class Base(Scene):
+    cap = None
+
+    def play(self, *anims, **kw):
+        super().play(*anims, **kw)
+        # Pause after any formula or label that was just written, so it can be read.
+        texts = [a.mobject for a in anims if isinstance(a, Write)]
+        if texts:
+            n = sum(len(getattr(m, "tex_string", "") or getattr(m, "text", "") or "") for m in texts)
+            self.wait(min(3.0, max(1.2, 0.05 * n)))
+
+    def caption(self, s, wait=None):
+        new = T(s, 28, FG).to_edge(DOWN, buff=0.45)
+        if new.width > 12.5:
+            new.scale_to_fit_width(12.5)
+        if self.cap is None:
+            self.play(FadeIn(new, shift=UP * 0.2), run_time=0.5)
+        else:
+            self.play(FadeOut(self.cap, shift=UP * 0.2), FadeIn(new, shift=UP * 0.2), run_time=0.5)
+        self.cap = new
+        self.wait(read_time(s) if wait is None else wait)
+
+    def title(self, s):
+        t = T(s, 34, BLU).to_edge(UP, buff=0.4)
+        self.play(FadeIn(t), run_time=0.5)
+        return t
+
+
+def grid(n, side, color, fill=0.12):
+    g = VGroup(*[Square(side, stroke_color=color, stroke_width=1.5, fill_color=color, fill_opacity=fill)
+                 for _ in range(n * n)])
+    g.arrange_in_grid(n, n, buff=0.06)
+    return g
+
+
+# 1 ------------------------------------------------------------------
+class Schoolbook(Base):
+    def construct(self):
+        self.title("Schoolbook: one dot product per entry")
+        n = 4
+        A, B, C = grid(n, 0.55, BLU), grid(n, 0.55, TEA), grid(n, 0.55, YEL, 0.05)
+        times, eq = M(r"\times"), M("=")
+        row = VGroup(A, times, B, eq, C).arrange(RIGHT, buff=0.45).shift(UP * 0.2)
+        labels = VGroup(M("A", 40, BLU).next_to(A, UP), M("B", 40, TEA).next_to(B, UP), M("C", 40, YEL).next_to(C, UP))
+        self.play(LaggedStart(*[FadeIn(m) for m in [A, times, B, eq, C]], lag_ratio=0.15), FadeIn(labels))
+        count = ValueTracker(0)
+        ctr = always_redraw(lambda: VGroup(T("multiplications:", 26, MUTED), Integer(int(count.get_value()), color=YEL, font_size=40))
+                            .arrange(RIGHT).next_to(row, DOWN, buff=0.5))
+        self.add(ctr)
+        self.caption("Entry (1,1): row 1 of A times column 1 of B")
+
+        def cell(i, j, slow):
+            ra = VGroup(*[A[i * n + k] for k in range(n)])
+            cb = VGroup(*[B[k * n + j] for k in range(n)])
+            self.play(ra.animate.set_fill(opacity=0.45), cb.animate.set_fill(opacity=0.45), run_time=0.3 if slow else 0.12)
+            for k in range(n):
+                a, b = A[i * n + k], B[k * n + j]
+                if slow:
+                    dot = Dot(a.get_center(), color=YEL)
+                    self.play(a.animate.set_fill(opacity=0.95), b.animate.set_fill(opacity=0.95),
+                              dot.animate.move_to(C[i * n + j].get_center()), count.animate.increment_value(1), run_time=0.45)
+                    self.remove(dot)
+                else:
+                    count.increment_value(1)
+            self.play(C[i * n + j].animate.set_fill(opacity=0.8), ra.animate.set_fill(opacity=0.12), cb.animate.set_fill(opacity=0.12),
+                      run_time=0.3 if slow else 0.1)
+
+        cell(0, 0, True)
+        self.caption("That's n multiplications for one entry")
+        cell(0, 1, True)
+        self.caption("Now do it for all n² entries")
+        for idx in range(2, n * n):
+            cell(idx // n, idx % n, False)
+        self.play(Indicate(ctr))
+        res = M(r"n^2 \text{ entries} \times n = n^3", 44, YEL).next_to(ctr, DOWN, buff=0.3)
+        self.caption("Total work grows like n³")
+        self.play(Write(res))
+        self.wait(1.5)
+
+
+# 2 ------------------------------------------------------------------
+class Strassen(Base):
+    def construct(self):
+        ttl = self.title("Strassen: 7 block products instead of 8")
+
+        def blocks(name, color):
+            sq = VGroup(*[Square(1.0, stroke_color=color, fill_color=color, fill_opacity=0.15) for _ in range(4)]).arrange_in_grid(2, 2, buff=0.05)
+            labs = VGroup(*[M(f"{name}_{{{r}{c}}}", 32, color).move_to(sq[2 * (r - 1) + (c - 1)]) for r in (1, 2) for c in (1, 2)])
+            return VGroup(sq, labs)
+        A, B = blocks("A", BLU), blocks("B", TEA)
+        grp = VGroup(A, M(r"\times"), B).arrange(RIGHT, buff=0.4).shift(LEFT * 3.6 + UP * 0.3)
+        self.play(FadeIn(grp))
+        self.caption("Split each matrix into four blocks")
+        eight = VGroup(*[M(s, 32) for s in [r"A_{11}B_{11}", r"A_{12}B_{21}", r"A_{11}B_{12}", r"A_{12}B_{22}",
+                                              r"A_{21}B_{11}", r"A_{22}B_{21}", r"A_{21}B_{12}", r"A_{22}B_{22}"]])
+        eight.arrange_in_grid(4, 2, buff=(0.6, 0.25)).shift(RIGHT * 3.2 + UP * 0.3)
+        self.caption("The obvious way needs 8 block products")
+        self.play(LaggedStart(*[FadeIn(e, shift=LEFT * 0.2) for e in eight], lag_ratio=0.1))
+        self.wait(0.6)
+        seven = VGroup(*[M(s, 28) for s in [
+            r"M_1=(A_{11}+A_{22})(B_{11}+B_{22})", r"M_2=(A_{21}+A_{22})B_{11}", r"M_3=A_{11}(B_{12}-B_{22})",
+            r"M_4=A_{22}(B_{21}-B_{11})", r"M_5=(A_{11}+A_{12})B_{22}", r"M_6=(A_{21}-A_{11})(B_{11}+B_{12})",
+            r"M_7=(A_{12}-A_{22})(B_{21}+B_{22})"]]).arrange(DOWN, aligned_edge=LEFT, buff=0.14).shift(RIGHT * 2.6 + UP * 0.3)
+        for s in seven: s[0][:2].set_color(YEL)
+        self.caption("Strassen: 7 products of sums of blocks")
+        self.play(FadeOut(eight), LaggedStart(*[Write(s) for s in seven], lag_ratio=0.15), run_time=3)
+        c11 = M(r"C_{11}=M_1+M_4-M_5+M_7", 32, YEL).next_to(grp, DOWN, buff=0.5)
+        self.caption("Add and subtract them to get every output block")
+        self.play(Write(c11))
+        self.wait(1)
+        self.play(FadeOut(VGroup(grp, seven, c11)))
+        # recursion tree
+        self.caption("Then do the same trick inside each of the 7 products")
+        root = Dot(UP * 2.2, radius=0.12, color=YEL)
+        lvl1 = VGroup(*[Dot(radius=0.09, color=YEL) for _ in range(7)]).arrange(RIGHT, buff=1.2).shift(UP * 0.9)
+        e1 = VGroup(*[Line(root.get_center(), d.get_center(), stroke_color=MUTED, stroke_width=2) for d in lvl1])
+        self.play(FadeIn(root), Create(e1), FadeIn(lvl1))
+        lvl2, e2 = VGroup(), VGroup()
+        for d in lvl1:
+            kids = VGroup(*[Dot(radius=0.05, color=YEL) for _ in range(7)]).arrange(RIGHT, buff=0.12).move_to(d.get_center() + DOWN * 1.3)
+            lvl2.add(*kids)
+            e2.add(*[Line(d.get_center(), k.get_center(), stroke_color=MUTED, stroke_width=1) for k in kids])
+        self.play(Create(e2), FadeIn(lvl2), run_time=1.2)
+        cnt = M(r"1 \;\to\; 7 \;\to\; 49 \;\to\; \dots \;\to\; 7^k", 40).next_to(lvl2, DOWN, buff=0.4)
+        self.play(Write(cnt))
+        self.wait(0.5)
+        res = M(r"n = 2^k \;\Rightarrow\; 7^k = n^{\log_2 7} \approx n^{2.807}", 46, YEL).move_to(cnt)
+        self.caption("Saving one product per level changes the exponent")
+        self.play(ReplacementTransform(cnt, res))
+        self.wait(2)
+
+
+# 3 ------------------------------------------------------------------
+class Pan(Base):
+    def construct(self):
+        self.title("Pan: aggregate, then cancel the junk")
+        f = M(r"(a_1+a_2+a_3)(b_1+b_2+b_3)(c_1+c_2+c_3)", 40).shift(UP * 2)
+        self.play(Write(f))
+        self.caption("One product of three sums...")
+        cubes = VGroup(*[Square(0.42, stroke_color=MUTED, stroke_width=1, fill_color=RED_, fill_opacity=0.5) for _ in range(27)])
+        cubes.arrange_in_grid(3, 9, buff=0.08).shift(UP * 0.4)
+        self.play(LaggedStart(*[FadeIn(c) for c in cubes], lag_ratio=0.02))
+        self.caption("...expands into 27 terms")
+        want = [0, 13, 26]
+        self.play(*[cubes[i].animate.set_fill(TEA, 0.9) for i in want])
+        lw = T("3 wanted terms (green), 24 junk terms (red)", 26, MUTED).next_to(cubes, DOWN, buff=0.35)
+        self.play(FadeIn(lw))
+        self.caption("Pick the sums so the 3 wanted terms come out together", 1)
+        g1 = VGroup(cubes, lw)
+        self.play(g1.animate.scale(0.6).shift(LEFT * 3.2 + DOWN * 0.3), FadeOut(f))
+        cubes2 = cubes.copy().shift(RIGHT * 6.4)
+        self.play(FadeIn(cubes2))
+        self.caption("Different groups produce the same junk terms")
+        shared = [(2, 5), (7, 10), (16, 19), (21, 24)]
+        lines = VGroup(*[ArcBetweenPoints(cubes[a].get_top(), cubes2[b].get_top(), angle=-PI / 4, stroke_color=YEL, stroke_width=2)
+                         for a, b in shared])
+        self.play(Create(lines))
+        self.caption("So a few correction products cancel junk for many groups")
+        self.play(*[cubes[a].animate.set_fill(GRY, 0.4) for a, _ in shared], *[cubes2[b].animate.set_fill(GRY, 0.4) for _, b in shared])
+        self.play(FadeOut(lines))
+        res = M(r"70\times70:\ 143{,}640 \text{ products instead of } 343{,}000", 38, YEL).shift(DOWN * 1.6)
+        res2 = M(r"\omega \le \log_{70} 143640 \approx 2.795", 44, YEL).next_to(res, DOWN, buff=0.3)
+        self.caption("Plugged into the Strassen recursion")
+        self.play(Write(res))
+        self.play(Write(res2))
+        self.wait(2)
+
+
+# 4 ------------------------------------------------------------------
+class Bini(Base):
+    def construct(self):
+        self.title("Bini: compute it approximately, then fix it")
+        eps = ValueTracker(1.0)
+        base = Line(LEFT * 5, LEFT * 1, stroke_color=MUTED).shift(DOWN * 1.2)
+        cbar = Rectangle(width=1.0, height=2.0, fill_color=YEL, fill_opacity=0.8, stroke_width=0).next_to(base, UP, buff=0).shift(LEFT * 1)
+        jbar = always_redraw(lambda: Rectangle(width=1.0, height=max(0.01, 2.2 * eps.get_value()), fill_color=RED_, fill_opacity=0.7,
+                                               stroke_width=0).next_to(cbar, UP, buff=0))
+        lab = M(r"C + \varepsilon \cdot \text{junk}", 40).next_to(base, DOWN).shift(LEFT * 1 + DOWN * 0.1)
+        elab = always_redraw(lambda: VGroup(M(r"\varepsilon =", 38), DecimalNumber(eps.get_value(), num_decimal_places=2, font_size=38))
+                             .arrange(RIGHT).move_to(LEFT * 3 + UP * 2.4))
+        self.play(Create(base), FadeIn(cbar), FadeIn(lab))
+        self.add(jbar, elab)
+        self.caption("The products give the answer plus ε times junk")
+        coef = always_redraw(lambda: VGroup(T("a coefficient 1/ε =", 26, MUTED),
+                                            DecimalNumber(1 / eps.get_value(), num_decimal_places=1, font_size=36, color=RED_))
+                             .arrange(RIGHT).move_to(RIGHT * 3.2 + UP * 2.4))
+        self.play(eps.animate.set_value(0.05), run_time=3)
+        self.add(coef)
+        self.caption("Shrink ε and the junk shrinks, but 1/ε terms blow up")
+        self.play(eps.animate.set_value(0.02), run_time=1.5)
+        self.play(FadeOut(VGroup(base, cbar, lab)), FadeOut(jbar), FadeOut(elab), FadeOut(coef))
+        self.remove(jbar, elab, coef)
+        # interpolation
+        ax = Axes(x_range=[0, 1.1, 0.25], y_range=[0, 4, 1], x_length=7, y_length=4, axis_config={"color": MUTED, "include_ticks": False})
+        ax.shift(DOWN * 0.2)
+        xl = M(r"\varepsilon", 36, MUTED).next_to(ax.x_axis, RIGHT)
+        self.play(Create(ax), FadeIn(xl))
+        f = lambda x: 1.2 + 1.6 * x + 0.8 * x * x
+        self.caption("Instead, run it at a few values of ε")
+        pts = VGroup(*[Dot(ax.c2p(x, f(x)), color=BLU, radius=0.1) for x in (0.35, 0.65, 0.95)])
+        self.play(LaggedStart(*[GrowFromCenter(p) for p in pts], lag_ratio=0.3))
+        curve = ax.plot(f, x_range=[0, 1.05], color=BLU)
+        self.caption("Fit the polynomial through them, read off ε = 0")
+        self.play(Create(curve), run_time=1.5)
+        c0 = Dot(ax.c2p(0, f(0)), color=YEL, radius=0.13)
+        cl = M("C", 44, YEL).next_to(c0, LEFT)
+        self.play(GrowFromCenter(c0), Write(cl))
+        self.play(Flash(c0, color=YEL))
+        res = M(r"\text{exact answer, only a constant factor more work} \Rightarrow \omega \le 2.78", 34, YEL).next_to(ax, UP, buff=0.15)
+        self.play(Write(res))
+        self.wait(2)
+
+
+# 5 ------------------------------------------------------------------
+class Schonhage(Base):
+    def construct(self):
+        self.title("Schönhage: two products together cost less")
+        m = n = 4
+
+        def bar(k, color):
+            return VGroup(*[Square(0.36, stroke_width=0, fill_color=color, fill_opacity=0.85) for _ in range(k)]).arrange(RIGHT, buff=0.05)
+        b1 = bar(m * n, BLU)
+        b2 = bar((m - 1) * (n - 1), TEA)
+        l1 = M(r"\text{outer product } (4\times1)(1\times4):\ 16", 32, BLU)
+        l2 = M(r"\text{inner product of length } 9:\ 9", 32, TEA)
+        VGroup(l1, b1, l2, b2).arrange(DOWN, aligned_edge=LEFT, buff=0.25).shift(UP * 0.9 + LEFT * 0.5)
+        self.play(FadeIn(l1), LaggedStart(*[FadeIn(s) for s in b1], lag_ratio=0.03))
+        self.play(FadeIn(l2), LaggedStart(*[FadeIn(s) for s in b2], lag_ratio=0.03))
+        self.caption("Done separately: 16 + 9 = 25 products")
+        self.wait(0.8)
+        merged = bar(m * n + 1, YEL).next_to(b2, DOWN, buff=0.9, aligned_edge=LEFT)
+        lm = M(r"\text{together (approximately): } 4\cdot4+1 = 17", 34, YEL).next_to(merged, UP, aligned_edge=LEFT)
+        self.caption("Done together, sharing one approximate identity: 17")
+        self.play(ReplacementTransform(VGroup(b1.copy(), b2.copy()), merged), FadeIn(lm), run_time=1.5)
+        self.wait(1)
+        ineq = M(r"\sum_s (k_s m_s n_s)^{\omega/3} \;\le\; r", 50, YEL).shift(DOWN * 2.3)
+        self.caption("His inequality turns any cheap bundle into a bound on ω")
+        self.play(Write(ineq))
+        self.wait(0.6)
+        res = M(r"\omega \le 2.522", 50, YEL).next_to(ineq, RIGHT, buff=0.8)
+        self.play(Write(res))
+        self.wait(2)
+
+
+# 6 ------------------------------------------------------------------
+class Bundles(Base):
+    def construct(self):
+        self.title("Romani, Coppersmith–Winograd: better bundles")
+        x0 = ValueTracker(2.522)
+        ax = Axes(x_range=[2.40, 2.62, 0.05], y_range=[0, 3, 1], x_length=10, y_length=4.2,
+                  axis_config={"color": MUTED, "include_ticks": True}, x_axis_config={"numbers_to_include": [2.45, 2.5, 2.55, 2.6],
+                                                                                       "decimal_number_config": {"num_decimal_places": 2, "color": MUTED}})
+        ax.shift(DOWN * 0.3)
+        xl = M(r"\omega", 36, MUTED).next_to(ax.x_axis, RIGHT)
+        self.play(Create(ax), FadeIn(xl))
+        rline = DashedLine(ax.c2p(2.40, 1), ax.c2p(2.62, 1), color=TEA)
+        rl = M("r", 38, TEA).next_to(rline, RIGHT)
+        self.play(Create(rline), FadeIn(rl))
+        curve = always_redraw(lambda: ax.plot(lambda x: np.exp(9 * (x - x0.get_value())), x_range=[2.40, 2.62], color=BLU))
+        lhs = M(r"\sum (kmn)^{\omega/3}", 34, BLU).move_to(ax.c2p(2.43, 2.6))
+        self.play(Create(curve), FadeIn(lhs))
+        dot = always_redraw(lambda: Dot(ax.c2p(x0.get_value(), 1), color=YEL, radius=0.11))
+        drop = always_redraw(lambda: DashedLine(ax.c2p(x0.get_value(), 1), ax.c2p(x0.get_value(), 0), color=YEL))
+        self.add(drop, dot)
+        self.caption("The bound on ω is where the bundle's sum reaches its cost r")
+        val = always_redraw(lambda: DecimalNumber(x0.get_value(), num_decimal_places=3, font_size=40, color=YEL).next_to(dot, UR, buff=0.15))
+        self.add(val)
+        self.wait(1)
+        self.caption("A bigger bundle for the same cost moves the crossing left")
+        for v, who in [(2.517, "Romani 1982: 2.517"), (2.496, "Coppersmith–Winograd 1981: 2.496")]:
+            self.play(x0.animate.set_value(v), run_time=1.6)
+            t = T(who, 26, YEL).to_corner(UR, buff=0.9).shift(DOWN * (0.0 if v > 2.5 else 0.5))
+            self.play(FadeIn(t))
+        self.wait(2)
+
+
+# 7 ------------------------------------------------------------------
+class Laser(Base):
+    def construct(self):
+        self.title("Strassen's laser method")
+        n = 8
+        rng = np.random.default_rng(3)
+        cells = VGroup(*[Square(0.55, stroke_color=MUTED, stroke_width=1, fill_color=BLU, fill_opacity=0.2 + 0.5 * rng.random())
+                         for _ in range(n * n)]).arrange_in_grid(n, n, buff=0.04).shift(UP * 0.2)
+        self.caption("Take a big tensor power: lots of overlapping pieces")
+        self.play(LaggedStart(*[FadeIn(c) for c in cells], lag_ratio=0.01))
+        xl = T("x-variables", 22, MUTED).next_to(cells, LEFT)
+        yl = T("y-variables", 22, MUTED).next_to(cells, UP, buff=0.15)
+        self.play(FadeIn(xl), FadeIn(yl))
+        self.caption("Pieces in the same row or column share variables, so they interfere")
+        r = 2
+        hl = SurroundingRectangle(VGroup(*cells[r * n:(r + 1) * n]), color=RED_, buff=0.03)
+        self.play(Create(hl))
+        self.play(FadeOut(hl))
+        perm = [3, 6, 0, 5, 1, 7, 2, 4]
+        keep = {i * n + perm[i] for i in range(n)}
+        self.caption("The laser zeroes out variables until no two pieces share any")
+        beam = Line(UP * 3.2, DOWN * 3.2, color=RED_, stroke_width=6).next_to(cells, LEFT, buff=0.1)
+        self.play(FadeIn(beam))
+        for col in range(n):
+            x = cells[col].get_center()[0]
+            fades = [cells[i * n + col].animate.set_fill(GRY, 0.15).set_stroke(GRY) for i in range(n) if i * n + col not in keep]
+            survivors = [cells[i * n + col].animate.set_fill(YEL, 0.9) for i in range(n) if i * n + col in keep]
+            self.play(beam.animate.set_x(x), *fades, *survivors, run_time=0.35)
+        self.play(FadeOut(beam))
+        kept = VGroup(*[cells[k] for k in sorted(keep)])
+        rest = VGroup(*[c for i, c in enumerate(cells) if i not in keep])
+        self.caption("What survives: independent matrix products")
+        self.play(FadeOut(rest), FadeOut(xl), FadeOut(yl))
+        self.play(kept.animate.arrange(RIGHT, buff=0.35).move_to(UP * 0.3), run_time=1.2)
+        res = M(r"M \cdot (\text{size})^{\omega/3} \le R^N \;\Rightarrow\; \omega \le 2.479", 44, YEL).shift(DOWN * 1.5)
+        self.play(Write(res))
+        self.wait(2)
+
+
+# 8 ------------------------------------------------------------------
+class CW90(Base):
+    def construct(self):
+        self.title("Coppersmith–Winograd: hashing with a 3-AP-free set")
+        N = 27
+        nl = VGroup(*[Dot(radius=0.07, color=MUTED) for _ in range(N)]).arrange(RIGHT, buff=0.33).shift(UP * 1.6)
+        nums = VGroup(*[Text(str(i), font_size=16, color=MUTED, font="DejaVu Sans").next_to(nl[i], DOWN, buff=0.12) for i in range(N)])
+        self.play(FadeIn(nl), FadeIn(nums))
+        S = [0, 1, 3, 4, 9, 10, 12, 13]
+        self.caption("A set with no three numbers evenly spaced")
+        self.play(*[nl[i].animate.set_color(YEL).scale(1.8) for i in S])
+        self.wait(0.5)
+        for a, b, c in [(0, 4, 8), (1, 9, 17), (3, 9, 15)]:
+            arc1 = ArcBetweenPoints(nl[a].get_center(), nl[b].get_center(), angle=-PI / 2, color=TEA)
+            arc2 = ArcBetweenPoints(nl[b].get_center(), nl[c].get_center(), angle=-PI / 2, color=RED_)
+            x = Cross(nl[c], stroke_color=RED_, scale_factor=2.5)
+            self.play(Create(arc1), Create(arc2), Create(x), run_time=0.6)
+            self.play(FadeOut(VGroup(arc1, arc2, x)), run_time=0.3)
+        self.caption("Every evenly spaced triple leaves the set")
+        self.play(FadeOut(nums), VGroup(nl).animate.shift(UP * 0.4).set_opacity(0.4))
+        # hashed grid
+        k = len(S)
+        g = VGroup(*[Square(0.34, stroke_color=MUTED, stroke_width=1, fill_color=BLU, fill_opacity=0.5) for _ in range(k * k)])
+        g.arrange_in_grid(k, k, buff=0.04).shift(DOWN * 0.6)
+        xl = T("x-block hash", 22, MUTED).next_to(g, LEFT)
+        yl = T("y-block hash", 22, MUTED).next_to(g, UP, buff=0.12)
+        self.caption("Hash blocks; keep only those landing in the set")
+        self.play(FadeIn(g), FadeIn(xl), FadeIn(yl))
+        self.caption("Pieces fit together only when hashes form an evenly spaced triple")
+        self.play(*[g[i * k + j].animate.set_fill(GRY if i != j else YEL, 0.15 if i != j else 0.9) for i in range(k) for j in range(k)],
+                  run_time=1.5)
+        self.caption("In the set, that forces all three equal: only the diagonal survives")
+        res = M(r"\text{CW tensor, border rank } q+2 \;\Rightarrow\; \omega \le 2.3755", 36, YEL).to_edge(DOWN, buff=1.0)
+        self.play(Write(res))
+        self.wait(2)
+
+
+# 9 ------------------------------------------------------------------
+class Powers(Base):
+    def construct(self):
+        self.title("Higher powers of the CW tensor")
+        sq = Square(2.6, stroke_color=BLU, fill_color=BLU, fill_opacity=0.15).shift(LEFT * 4.2 + UP * 0.4)
+        self.play(FadeIn(sq))
+        nl = NumberLine(x_range=[2.3720, 2.3760, 0.001], length=7.2, color=MUTED, include_numbers=True,
+                        decimal_number_config={"num_decimal_places": 3, "color": MUTED}, font_size=22).shift(RIGHT * 2 + DOWN * 0.6)
+        self.play(Create(nl))
+        recs = [(2, 2.3755, "CW 1990, power 2"), (4, 2.3737, "Stothers, power 4"), (8, 2.37287, "V. Williams, power 8"),
+                (32, 2.37286, "Le Gall, power 32")]
+        lines = None
+        mark = None
+        self.caption("Apply the laser to bigger and bigger powers")
+        for i, (p, v, who) in enumerate(recs):
+            k = min(p, 16)
+            new = VGroup(*[Line(sq.get_corner(UL) + RIGHT * 2.6 * t / k, sq.get_corner(DL) + RIGHT * 2.6 * t / k, stroke_width=1, color=BLU)
+                           for t in range(1, k)],
+                         *[Line(sq.get_corner(UL) + DOWN * 2.6 * t / k, sq.get_corner(UR) + DOWN * 2.6 * t / k, stroke_width=1, color=BLU)
+                           for t in range(1, k)])
+            pl = M(f"\\text{{CW}}^{{\\otimes {p}}}", 40, BLU).next_to(sq, DOWN)
+            m = VGroup(Triangle(color=YEL, fill_opacity=1).scale(0.12).rotate(PI).next_to(nl.n2p(v), UP, buff=0.05),
+                       T(who, 20, YEL))
+            m[1].next_to(m[0], UP, buff=0.1)
+            m[1].shift(UP * 0.42 * [0, 1, 0, 2][i])
+            anims = [Create(new), FadeIn(m)]
+            if lines is not None:
+                anims += [FadeOut(lines), FadeOut(plab)]
+            if mark is not None:
+                anims.append(mark.animate.set_opacity(0.35))
+            self.play(*anims, FadeIn(pl), run_time=1.0)
+            lines, mark, plab = new, m, pl
+            self.wait(0.4)
+        self.caption("Huge bookkeeping, solved by computer. Gains in the 4th decimal")
+        self.wait(2)
+
+
+# 10 -----------------------------------------------------------------
+class Refined(Base):
+    def construct(self):
+        self.title("Refined lasers and asymmetric hashing")
+        cols = []
+        for name, k, xpos in [("x", 4, -4), ("y", 6, 0), ("z", 3, 4)]:
+            b = VGroup(*[RoundedRectangle(corner_radius=0.08, width=1.6, height=0.42, stroke_color=BLU, fill_color=BLU, fill_opacity=0.25)
+                         for _ in range(k)]).arrange(DOWN, buff=0.12).move_to(RIGHT * xpos + UP * 0.4)
+            lab = M(name, 40, BLU).next_to(b, UP)
+            cols.append(VGroup(lab, b))
+        self.caption("Hash x, y and z with different splits instead of the same one")
+        self.play(*[FadeIn(c) for c in cols])
+        self.wait(0.6)
+        a = cols[0][1][1]
+        b1 = cols[1][1][2]
+        b2 = cols[1][1][3]
+        l1 = Line(a.get_right(), b1.get_left(), color=YEL)
+        l2 = Line(a.get_right(), b2.get_left(), color=RED_)
+        self.play(Create(l1), Create(l2))
+        self.caption("Two survivors collide on a shared block")
+        self.play(Indicate(a, color=RED_))
+        old = T("old: throw both away", 24, MUTED).shift(DOWN * 1.9 + LEFT * 3)
+        new = T("new: zero just a sliver and keep both", 24, YEL).shift(DOWN * 1.9 + RIGHT * 2.5)
+        self.play(FadeIn(old))
+        self.wait(0.6)
+        sliver = Rectangle(width=0.4, height=0.42, fill_color=GRY, fill_opacity=1, stroke_width=0).align_to(a, RIGHT).align_to(a, UP)
+        self.play(FadeIn(new), FadeIn(sliver), l2.animate.set_color(YEL))
+        self.caption("Each paper keeps a bit more of the tensor")
+        self.play(FadeOut(VGroup(*cols, l1, l2, old, new, sliver)))
+        nl = NumberLine(x_range=[2.3710, 2.3730, 0.0005], length=10, color=MUTED, include_numbers=True,
+                        decimal_number_config={"num_decimal_places": 4, "color": MUTED}, font_size=22).shift(DOWN * 0.3)
+        self.play(Create(nl))
+        recs = [(2.3728596, "2020"), (2.371866, "2022"), (2.371552, "2023"), (2.371339, "2024"), (2.371177, "2026")]
+        d = Dot(nl.n2p(recs[0][0]), color=YEL, radius=0.12)
+        lab = T(recs[0][1], 26, YEL).next_to(d, UP)
+        self.play(FadeIn(d), FadeIn(lab))
+        for v, y in recs[1:]:
+            ghost = d.copy().set_opacity(0.3)
+            self.add(ghost)
+            self.play(d.animate.move_to(nl.n2p(v)), Transform(lab, T(y, 26, YEL).next_to(nl.n2p(v), UP, buff=0.3)), run_time=0.8)
+        self.caption("Slow, steady progress. Then October 2026 happened")
+        self.wait(2)
+
+
+# 11 -----------------------------------------------------------------
+class Packing(Base):
+    def construct(self):
+        ttl = self.title("Polynomial packing: c + 2 products from c")
+        # a=b=2, c=5. coefficient positions 0..7
+        w = 0.7
+        P = 8
+        def slot(i, y):
+            return np.array([(i - (P - 1) / 2) * w, y, 0])
+        def strip(start, length, color, y, label=None, op=0.8, h=None):
+            r = VGroup(*[Rectangle(width=w - 0.06, height=h or (w - 0.06), stroke_width=0, fill_color=color, fill_opacity=op)
+                         .move_to(slot(start + t, y)) for t in range(length)])
+            if label:
+                l = M(label, 26, color).next_to(r, LEFT, buff=0.2)
+                return VGroup(r, l)
+            return VGroup(r)
+        axis = VGroup(*[Text(str(i), font_size=18, color=MUTED, font="DejaVu Sans").move_to(slot(i, 2.7)) for i in range(P)])
+        al = T("coefficient position", 20, MUTED).next_to(axis, UP, buff=0.1)
+        self.play(FadeIn(axis), FadeIn(al))
+        self.caption("Multiply A by c = 5 encoded polynomials  E_j = P_j − z·P_{j+1}")
+        rows = VGroup()
+        for j in range(1, 6):
+            y = 2.35 - 0.5 * j
+            pos = strip(j - 1, 3, BLU, y + 0.11, h=0.2)
+            neg = strip(j, 3, RED_, y - 0.11, op=0.6, h=0.2)
+            lab = M(f"W_{j}", 26, FG).move_to(slot(-1.2, y))
+            rows.add(VGroup(pos, neg, lab))
+        for r in rows:
+            r[1].set_z_index(1)
+        self.play(LaggedStart(*[FadeIn(r) for r in rows], lag_ratio=0.2))
+        self.caption("Shift and add: each −A·P_{j+1} cancels the next +A·P_{j+1}")
+        self.wait(0.5)
+        sumy = -0.95
+        first = strip(0, 3, BLU, sumy, r"A P_1")
+        last = strip(5, 3, TEA, sumy)
+        last_l = M(r"-z^5 A P_6", 26, TEA).next_to(last, RIGHT, buff=0.2)
+        self.play(ReplacementTransform(rows.copy(), VGroup(first, last)), FadeIn(last_l), rows.animate.set_opacity(0.2), run_time=1.5)
+        gap = VGroup(*[Square(w - 0.06, stroke_color=YEL, stroke_width=2, fill_opacity=0).move_to(slot(i, sumy)) for i in (3, 4)])
+        self.caption("Look: an empty gap of zero coefficients in the middle")
+        self.play(Create(gap))
+        self.play(Indicate(gap, color=YEL))
+        q = strip(2, 4, YEL, sumy - 0.7, op=0.35)
+        ql = M(r"\varepsilon z^b A Q", 26, YEL).next_to(q, LEFT, buff=0.2)
+        self.caption("Add ε·Q into the encodings: its middle lands exactly in the gap")
+        self.play(FadeIn(q), FadeIn(ql))
+        mid = VGroup(q[0][1], q[0][2])
+        self.play(mid.animate.move_to(gap.get_center()).set_fill(opacity=0.95), run_time=1.2)
+        res = M(r"5 \text{ multiplications} \to 6 \text{ full} + 1 \text{ middle} = 7 \text{ outputs}", 34, YEL).shift(DOWN * 2.5)
+        self.play(Write(res))
+        self.wait(1.2)
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not ttl and m is not self.cap])))
+        # amplification
+        self.caption("Run it in many variables at once: 6×6 inputs become 4×4 products")
+        big = grid(6, 0.42, BLU, 0.5).shift(LEFT * 3.5 + UP * 0.2)
+        small = grid(4, 0.42, YEL, 0.7).shift(RIGHT * 3.5 + UP * 0.2)
+        arr = Arrow(big.get_right(), small.get_left(), color=MUTED, buff=0.4)
+        self.play(FadeIn(big))
+        self.play(GrowArrow(arr), ReplacementTransform(big.copy(), small), run_time=1.5)
+        g = M(r"\left(\tfrac{c+2}{c}\right)^{2d} \text{ gain} \;\Longrightarrow\; \omega \le \tfrac{9}{4}", 48, YEL).shift(DOWN * 2.0)
+        self.caption("The savings multiply, down to a 9/4 block identity")
+        self.play(Write(g))
+        self.wait(2.5)

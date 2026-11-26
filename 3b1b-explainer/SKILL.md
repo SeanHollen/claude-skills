@@ -1,0 +1,70 @@
+---
+name: 3b1b-explainer
+description: Build a 3Blue1Brown-style visual explainer of a math, CS or science idea (a paper, a tweet about a result, an algorithm, a proof) as a phone-friendly Claude Artifact with manim animations. Use when Sean says "3b1b explanation", "explain this like 3Blue1Brown", "make an explainer", "visualize how this works", "animate this", or shares a paper or tweet and asks what it means.
+---
+
+# 3b1b-style explainers
+
+The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one animation and as little text as possible. Sean has said he doesn't have time to read long text. **The animations carry the explanation, and the text only supports them.**
+
+## 1. Understand the subject first
+
+- Get the actual source. For tweets, use `https://api.fxtwitter.com/<user>/status/<id>` (it returns JSON with the text, media and quoted tweet). For papers, alphaXiv pages have a `.md` version (`https://www.alphaxiv.org/abs/<id>.md`), and arXiv has the abstract and PDF.
+- Find the one sentence the viewer should leave with. Then find the 4 to 10 steps that build up to it, from what a smart non-expert already knows.
+- Be accurate. If you simplify, say so in one short line on the page. Never invent details of a result. If you don't know how something works, show less.
+
+## 2. Plan the story, one animation per step
+
+For each step, write down:
+- **The picture.** Something that moves and shows the mechanism, not a slide of text. For example: a row and a column lighting up into a cell, a tree branching 7 ways, a laser zeroing out a grid, a gap in a strip of coefficients getting filled.
+- **The caption.** One short line, under about 12 words.
+- **The payoff formula** that appears at the end, if there is one.
+
+Patterns that work:
+- **Count it.** A counter ticks up while the work happens (n³ multiplications).
+- **Before and after.** Show the naive version, then the clever one replacing it (8 products → 7).
+- **Recursion.** A tree or grid gets finer, with the formula for the total at the end.
+- **A slider.** `ValueTracker` plus `always_redraw` to make a quantity shrink or grow (ε → 0).
+- **A chart.** `Axes` or `NumberLine` with a moving dot for progress or record values.
+- **Elimination.** Fade most things to grey and keep the survivors in yellow.
+
+## 3. Pacing rules (Sean's feedback, 2026-11-26)
+
+- **Pause after every new piece of text.** `Base.caption()` waits `read_time()` (1 s + 0.33 s per word) automatically. `Base.play(Write(formula))` then waits 1.2 to 3 s. Never call `caption()` twice in a row without the first having been readable.
+- Only one caption on screen at a time, at the bottom. The title stays at the top.
+- Hold the final frame for at least 2 s. It also becomes the poster image.
+- Keep each video to 20 to 60 s. If a step needs more, split it into two scenes.
+- Text must be readable at phone width. Caption size 28 and formulas 34 or larger, at 720p.
+
+## 4. Tools
+
+Manim Community is installed without root (details in `~/code/manim/CLAUDE.md`). The `manim` command is on PATH and includes LaTeX (TinyTeX) for `MathTex`.
+
+Files in this skill's `lib/`:
+- `style.py`: color tokens, `T()` for text, `M()` for math, and the `Base` scene class (title, caption with automatic reading pauses, auto-wait after `Write`), plus `grid()`. Copy it next to your scene file and `from style import *`.
+- `build.sh`: renders every scene in parallel at 720p30 and copies `media/<Scene>.mp4` plus a last-frame `media/<Scene>.jpg` poster. Run it as `./build.sh scenes.py` or `./build.sh scenes.py "SceneA SceneB"`.
+- `sheet.sh`: makes a contact sheet of frames at 35%, 70% and the end of each video. Use at most 4 scenes per sheet.
+- `example_scenes.py`: 11 working scenes from the matmul explainer (grids, recursion tree, ε slider with interpolation, laser sweep, 3-AP-free hashing, polynomial packing strips). Copy patterns from it.
+
+Manim gotchas already hit:
+- `VGroup.set_color_by_tex` doesn't exist. Color glyphs by index instead, e.g. `tex[0][:2].set_color(YEL)`.
+- With `NumberLine(include_numbers=True)`, pass `font_size=` to `NumberLine` itself, not inside `decimal_number_config`.
+- Parallel renders can race on LaTeX. If one fails with "latex failed but did not produce a log file", re-render just that scene.
+- `-ql` is good for fast drafts. Use `-qm` (720p30) for publishing, which keeps each video around 0.5 to 1.2 MB.
+
+## 5. Check before publishing
+
+Run `sheet.sh` on every scene and look at the sheets. Check for overlapping text, things running off the frame, a formula sitting on top of the caption, and empty frames. Fix and re-render only the broken scenes. One round of fixes is enough; don't loop.
+
+## 6. Build and publish the page
+
+- Folder: `~/code/artifacts/<short-name>/` with `index.html`, `media/` (MP4 and JPG), `scenes/` (the scene file, `style.py`, `build.sh`) and `ARTIFACT.md`. This follows the global artifact rules.
+- Page style: dark blackboard look (the same tokens as `style.py`), a single column, Newsreader serif plus IBM Plex Mono.
+- Embed each video like this:
+  `<video src="media/X.mp4" poster="media/X.jpg" controls playsinline muted preload="none"></video>`
+  with CSS `width:100%; aspect-ratio:16/9`.
+- Keep the text short: a heading and one or two sentences per section. Put details (pseudocode, caveats) after the video, never before it.
+- Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and `files` mapping each `media/X.mp4` and `media/X.jpg`. To update, publish again from the same `index.html` path.
+- Commit in `~/code/artifacts` and give Sean the link on the last line.
+
+Reference builds: `~/code/artifacts/matmul-nine-fourths/` (canvas-only explainer) and `~/code/artifacts/matmul-algorithms/` (manim videos plus pseudocode).
