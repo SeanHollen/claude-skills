@@ -334,41 +334,143 @@ class Strassen(Base):
 
 # 3 ------------------------------------------------------------------
 class Pan(Base):
+    auto = False   # hand-placed steps; each ends on its key picture
+
     def construct(self):
-        self.title("Pan: aggregate, then cancel the junk")
-        f = M(r"(a_1+a_2+a_3)(b_1+b_2+b_3)(c_1+c_2+c_3)", 40).shift(UP * 2)
-        self.play(Write(f))
-        self.caption("One product of three sums...")
-        cubes = VGroup(*[Square(0.42, stroke_color=MUTED, stroke_width=1, fill_color=RED_, fill_opacity=0.5) for _ in range(27)])
-        cubes.arrange_in_grid(3, 9, buff=0.08).shift(UP * 0.4)
-        for r in range(3):
-            self.play(LaggedStart(*[FadeIn(c) for c in cubes[r * 9:(r + 1) * 9]], lag_ratio=0.05))
-        self.caption("...expands into 27 terms")
-        want = [0, 13, 26]
-        for i in want:
-            self.play(cubes[i].animate.set_fill(TEA, 0.9), run_time=0.6)
-        lw = T("3 wanted terms (green), 24 junk terms (red)", 26, MUTED).next_to(cubes, DOWN, buff=0.35)
-        self.play(FadeIn(lw))
-        self.caption("Pick the sums so the 3 wanted terms come out together", 1)
-        g1 = VGroup(cubes, lw)
-        self.play(g1.animate.scale(0.6).shift(LEFT * 3.2 + DOWN * 0.3), FadeOut(f))
-        cubes2 = cubes.copy().shift(RIGHT * 6.4)
-        self.play(FadeIn(cubes2))
-        self.caption("Different groups produce the same junk terms")
-        shared = [(2, 5), (7, 10), (16, 19), (21, 24)]
-        lines = VGroup(*[ArcBetweenPoints(cubes[a].get_top(), cubes2[b].get_top(), angle=-PI / 4, stroke_color=YEL, stroke_width=2)
-                         for a, b in shared])
-        for ln in lines:
-            self.play(Create(ln), run_time=0.6)
-        self.caption("So a few correction products cancel junk for many groups")
-        for (a, b), ln in zip(shared, lines):
-            self.play(cubes[a].animate.set_fill(GRY, 0.4), cubes2[b].animate.set_fill(GRY, 0.4), ln.animate.set_stroke(opacity=0.25), run_time=0.6)
-        self.play(FadeOut(lines))
-        res = M(r"70\times70:\ 143{,}640 \text{ products instead of } 343{,}000", 38, YEL).shift(DOWN * 1.6)
-        res2 = M(r"\omega \le \log_{70} 143640 \approx 2.795", 44, YEL).next_to(res, DOWN, buff=0.3)
-        self.caption("Plugged into the Strassen recursion")
+        ttl = self.title("Pan: one product, three useful terms")
+        n = 3
+
+        # --- Part A: every multiplication is a triple (i, j, k) -------------
+        def mgrid(name, color):
+            g = grid(n, 0.8, color)
+            labs = VGroup(*[M(f"{name}_{{{r + 1}{c + 1}}}", 30, color).move_to(g[r * n + c]) for r in range(n) for c in range(n)])
+            return VGroup(g, labs)
+        A, B, C = mgrid("a", BLU), mgrid("b", TEA), mgrid("C", YEL)
+        row = VGroup(A, M(r"\times"), B, M("="), C).arrange(RIGHT, buff=0.35).shift(UP * 0.9)
+        self.play(FadeIn(row))
+        self.caption("Matrix multiplication C = AB, here 3×3")
+        self.play(A[0][1].animate.set_fill(YEL, 0.85), B[0][5].animate.set_fill(YEL, 0.85), C[0][2].animate.set_fill(YEL, 0.85),
+                  A[1][1].animate.set_color(BG), B[1][5].animate.set_color(BG), C[1][2].animate.set_color(BG))
+        t1 = M(r"a_{12}\,b_{23} \;\longrightarrow\; \text{added into } C_{13}", 40).shift(DOWN * 1.5)
+        self.play(Write(t1))
+        self.caption("Each multiplication a_ij · b_jk lands in one entry, C_ik")
+        gen = M(r"a_{ij}\,b_{jk} \longrightarrow C_{ik}", 44, YEL).next_to(t1, DOWN, buff=0.35)
+        self.play(Write(gen))
+
+        self.caption("So every multiplication is named by three indices (i, j, k)")
+        self.play(FadeOut(VGroup(row, t1, gen)))
+        trip = [(i, j, k) for i in range(1, 4) for j in range(1, 4) for k in range(1, 4)]
+        boxes = VGroup(*[VGroup(Square(0.78, stroke_color=MUTED, stroke_width=1.5, fill_color=BLU, fill_opacity=0.15),
+                                T(f"{i}{j}{k}", 24, FG)) for i, j, k in trip]).arrange_in_grid(3, 9, buff=0.08).shift(UP * 0.4)
+        self.play(LaggedStart(*[FadeIn(b) for b in boxes], lag_ratio=0.03))
+        cnt = M(r"n^3 = 27 \text{ multiplications (schoolbook)}", 38).next_to(boxes, DOWN, buff=0.4)
+        self.play(Write(cnt))
+
+        self.caption("Pan's idea: group them in threes by rotating the indices")
+        grp = [trip.index(t) for t in [(1, 2, 3), (2, 3, 1), (3, 1, 2)]]
+        self.play(*[boxes[g][0].animate.set_fill(YEL, 0.75) for g in grp])
+        rot = M(r"(i,j,k)\;\to\;(j,k,i)\;\to\;(k,i,j)", 40, YEL).next_to(boxes, DOWN, buff=0.4)
+        self.play(ReplacementTransform(cnt, rot))
+
+        # --- Part B: the aggregate product -----------------------------------
+        self.caption("These are three terms we need, in three different entries")
+        self.play(FadeOut(VGroup(boxes, rot)))
+        need = M(r"a_{12}b_{23}\to C_{13},\quad a_{23}b_{31}\to C_{21},\quad a_{31}b_{12}\to C_{32}", 36, TEA).shift(UP * 2.65)
+        self.play(Write(need))
+
+        self.caption("Pan adds up their a's and their b's and multiplies once")
+        P = M(r"P=(a_{12}+a_{23}+a_{31})\,(b_{23}+b_{31}+b_{12})", 40, YEL).shift(UP * 1.85)
+        self.play(Write(P))
+
+        self.caption("Then P is added into all three entries")
+        add = M(r"C_{13} \mathrel{+}= P,\quad C_{21} \mathrel{+}= P,\quad C_{32} \mathrel{+}= P", 36).shift(UP * 1.1)
+        self.play(Write(add))
+
+        self.caption("Multiplied out, P puts 9 products into each entry: 27 terms")
+        a_l, b_l, outs = ["a_{12}", "a_{23}", "a_{31}"], ["b_{23}", "b_{31}", "b_{12}"], ["C_{13}", "C_{21}", "C_{32}"]
+        panels = VGroup()
+        for o in outs:
+            cells = VGroup(*[Square(0.62, stroke_color=MUTED, stroke_width=1, fill_color=RED_, fill_opacity=0.45) for _ in range(9)])
+            cells.arrange_in_grid(3, 3, buff=0.05)
+            cl = VGroup(*[M(b, 28, MUTED).next_to(cells[c], UP, buff=0.08) for c, b in enumerate(b_l)])
+            head = M(r"\text{into } " + o, 32, YEL).next_to(cl, UP, buff=0.1)
+            panels.add(VGroup(cells, cl, head))
+        panels.arrange(RIGHT, buff=0.8).shift(DOWN * 1.2 + RIGHT * 0.5)
+        rl = VGroup(*[M(a, 28, MUTED).next_to(panels[0][0][r * 3], LEFT, buff=0.1) for r, a in enumerate(a_l)])
+        self.play(FadeIn(panels), FadeIn(rl))
+
+        self.caption("Exactly 3 of them are terms we need (green)")
+        good = [panels[0][0][0 * 3 + 0], panels[1][0][1 * 3 + 1], panels[2][0][2 * 3 + 2]]
+        self.play(*[g.animate.set_fill(TEA, 0.95) for g in good])
+
+        self.caption("The other 24 are junk (red) that must be cancelled")
+        junk = VGroup(*[c for p in panels for c in p[0] if all(c is not g for g in good)])
+        self.play(junk.animate.set_fill(RED_, 0.85))
+
+        self.caption("3 of them (blue) mix all three indices; Pan cancels these with a mirrored second set of products")
+        # A_ij B_ki -> C_kj, A_jk B_ij -> C_ik, A_ki B_jk -> C_ji  (i,j,k = 1,2,3)
+        diag = [panels[2][0][0 * 3 + 1], panels[0][0][1 * 3 + 2], panels[1][0][2 * 3 + 0]]
+        self.play(*[d.animate.set_fill(BLU, 0.9) for d in diag])
+
+        self.caption("The other 21 reuse an index pair, which makes them cheap to cancel")
+        rest = VGroup(*[c for c in junk if all(c is not d for d in diag)])
+        self.play(rest.animate.set_stroke(YEL, width=2))
+
+        self.caption("Still, one multiplication did the work of three")
+        third = M(r"\approx n^3/3 \text{ multiplications}", 34, YEL).next_to(panels, DOWN, buff=0.12)
+        self.play(Write(third))
+
+        # --- Part C: junk is cheap to cancel ----------------------------------
+        self.caption("Take one junk term: a12 · b31 landing in C13")
+        jc = panels[0][0][0 * 3 + 1]
+        ring = SurroundingRectangle(jc, color=YEL, buff=0.04, stroke_width=4)
+        self.play(Create(ring))
+
+        self.caption("Its b and its entry share the same pair (1, 3); the middle index is free")
+        self.play(FadeOut(VGroup(panels, rl, ring, third, add, P, need)))
+        j1 = M(r"a_{1\,\mathbf{2}}\,b_{31} \longrightarrow C_{13}", 44, RED_).shift(UP * 2.2)
+        jg = M(r"\text{pattern: } a_{i\,j}\,b_{ki} \longrightarrow C_{ik}\quad (j \text{ free})", 38).next_to(j1, DOWN, buff=0.35)
+        self.play(Write(j1))
+        self.play(Write(jg))
+
+        self.caption("Every group (1, j, 3) leaves the same kind of junk in C13")
+        stack = VGroup(*[M(fr"a_{{1{j}}}\,b_{{31}} \to C_{{13}}", 40, RED_) for j in (1, 2, 3)]).arrange(DOWN, buff=0.25).shift(DOWN * 0.6 + LEFT * 2.8)
+        self.play(LaggedStart(*[FadeIn(s, shift=RIGHT * 0.2) for s in stack], lag_ratio=0.3))
+
+        self.caption("One product cancels all of them at once")
+        br = Brace(stack, RIGHT, color=YEL)
+        Q = M(r"Q=(a_{11}+a_{12}+a_{13})\,b_{31}", 40, YEL).next_to(br, RIGHT, buff=0.3)
+        Q2 = M(r"C_{13} \mathrel{-}= Q", 40, YEL).next_to(Q, DOWN, buff=0.25)
+        self.play(GrowFromCenter(br), Write(Q))
+        self.play(Write(Q2), *[s.animate.set_opacity(0.3) for s in stack],
+                  *[Create(Line(s.get_left(), s.get_right(), color=RED_, stroke_width=4)) for s in stack])
+
+        self.caption("That's one product per pair (i, k): about n² per kind of junk")
+        sq = M(r"\text{junk cost} \sim n^2 \;\ll\; n^3", 44, TEA).to_edge(DOWN, buff=1.25)
+        self.play(Write(sq))
+
+        # --- Part D: the count -------------------------------------------------
+        self.caption("Pan's exact count for n × n")
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not ttl and m is not self.cap])))
+        tot = M(r"\frac{n^3 - 4n}{3} \;+\; 6n^2", 56, YEL).shift(UP * 1.9)
+        tl = VGroup(T("grouped products", 22, MUTED).next_to(tot, DOWN, buff=0.25).shift(LEFT * 1.3),
+                    T("junk corrections", 22, MUTED).next_to(tot, DOWN, buff=0.25).shift(RIGHT * 1.7))
+        self.play(Write(tot))
+        self.play(FadeIn(tl))
+
+        self.caption("At n = 70 that beats the schoolbook count")
+        L = 7.5
+        b1 = Rectangle(width=L, height=0.5, fill_color=MUTED, fill_opacity=0.7, stroke_width=0)
+        b2 = Rectangle(width=L * 143640 / 343000, height=0.5, fill_color=YEL, fill_opacity=0.9, stroke_width=0)
+        VGroup(b1, b2).arrange(DOWN, aligned_edge=LEFT, buff=0.45).shift(DOWN * 0.7 + LEFT * 1.2)
+        l1 = M(r"70^3 = 343{,}000", 32).next_to(b1, RIGHT, buff=0.3)
+        l2 = M(r"143{,}640", 32, YEL).next_to(b2, RIGHT, buff=0.3)
+        self.play(GrowFromEdge(b1, LEFT), FadeIn(l1))
+        self.play(GrowFromEdge(b2, LEFT), FadeIn(l2))
+
+        self.caption("Use it on 70 × 70 blocks, recursively, like Strassen")
+        res = M(r"\omega \le \log_{70} 143{,}640 \approx 2.795", 46, YEL).to_edge(DOWN, buff=1.2)
         self.play(Write(res))
-        self.play(Write(res2))
         self.wait(0.5)
 
 

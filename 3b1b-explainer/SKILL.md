@@ -13,6 +13,10 @@ The finished product is a Claude Artifact that Sean opens on his iPhone. It has 
 - Find the one sentence the viewer should leave with. Then find the 4 to 10 steps that build up to it, from what a smart non-expert already knows.
 - Be accurate. If you simplify, say so in one short line on the page. Never invent details of a result. If you don't know how something works, show less.
 
+- **Ground every animation in the real objects** (Sean, 2026-11-26, about Pan): start from the thing the viewer knows, such as the actual matrices A, B and C, and show how each abstract symbol maps onto it before working with the abstraction. A grid of colored squares labeled "terms" means nothing until you've shown which matrix entries they are and where each one ends up.
+- **Make each entry's pseudocode self-contained.** Don't call a helper that is only defined in another section. Restate it, or write the algorithm out in full with comments, and say plainly when a detail is simplified.
+- **Check the construction in a real source before animating it.** If you can't explain where every term goes, look it up rather than hand-waving. Papers on arXiv and the ACM digital library usually spell it out.
+
 ## 2. Plan the story, one animation per step
 
 For each step, write down:
