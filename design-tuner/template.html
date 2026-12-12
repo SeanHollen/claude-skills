@@ -1,0 +1,332 @@
+<title>Design Tuner</title>
+<style>
+/* ====== Tuner shell tokens (leave alone) ====== */
+:root{
+  --bg:#f6f5f2; --panel:#ffffff; --ink:#1d1c1a; --muted:#6b6862; --line:#e3e0da;
+  --accent:#2f5bd3; --accent-ink:#fff; --track:#dcd8d0; --ok:#1f7a4d; --warn:#9a5b00;
+  --stage-bg:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141413; --panel:#1e1d1b; --ink:#ecebe7; --muted:#9c9890; --line:#33312d;
+    --accent:#7f9dff; --accent-ink:#0e1430; --track:#3a3833; --ok:#5fcf98; --warn:#f0b35a;
+    --stage-bg:#1a1a18;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141413; --panel:#1e1d1b; --ink:#ecebe7; --muted:#9c9890; --line:#33312d;
+  --accent:#7f9dff; --accent-ink:#0e1430; --track:#3a3833; --ok:#5fcf98; --warn:#f0b35a;
+  --stage-bg:#1a1a18;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
+header.top{padding:14px 0 8px}
+header.top h1{font-size:17px;margin:0;font-weight:650}
+header.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
+
+/* Preview: sticky so it stays visible while you drag sliders below */
+.stage-shell{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.stage-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.stage-label button{font:inherit;text-transform:none;letter-spacing:0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:2px 8px;cursor:pointer}
+#stage{background:var(--stage-bg);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:46vh;padding:16px}
+.stage-shell.collapsed #stage{max-height:22vh}
+
+/* Controls */
+.group{margin-top:18px}
+.group h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 6px;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 14px}
+.ctl{padding:12px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border-bottom:0}
+.ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.ctl-head label{font-weight:550}
+.ctl-val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+.ctl-help{color:var(--muted);font-size:12.5px;margin-top:2px}
+input[type=range]{width:100%;margin:10px 0 2px;height:32px;accent-color:var(--accent);touch-action:pan-y}
+select{width:100%;margin-top:8px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]{width:100%;margin-top:8px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seg button{flex:1 1 auto;min-height:40px;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.switch{position:relative;width:52px;height:32px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;background:var(--track);border-radius:16px;transition:background .15s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.color-row{display:flex;gap:10px;align-items:center;margin-top:8px}
+.color-row input[type=color]{width:48px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.color-row code{color:var(--muted)}
+textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}
+
+/* Bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar-in{max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.bar button{font:inherit;min-height:44px;border-radius:10px;padding:0 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.bar .primary{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:650}
+.status{max-width:720px;margin:6px auto 0;font-size:12.5px;color:var(--muted);min-height:1em}
+.status.ok{color:var(--ok)} .status.warn{color:var(--warn)}
+
+/* ====== PREVIEW STYLES (Claude replaces this block per use) ======
+   Read tuned values as var(--t-<id>). Toggles/selects/segments also set
+   data-<id>="value" on #stage, so you can write [data-layout="grid"] .x {...}. */
+/* PREVIEW-CSS:START */
+.demo-card{background:var(--t-cardBg);border-radius:var(--t-radius);padding:var(--t-pad);box-shadow:0 calc(var(--t-shadow)*1px) calc(var(--t-shadow)*3px) rgba(0,0,0,calc(var(--t-shadow)*.03));color:#1d1c1a;font-family:var(--t-font)}
+.demo-card h3{margin:0 0 calc(var(--t-gap)*.5);font-size:var(--t-titleSize);line-height:1.2}
+.demo-card p{margin:0 0 var(--t-gap);font-size:var(--t-bodySize);color:#55524c}
+.demo-card button{background:var(--t-accent);color:#fff;border:0;border-radius:calc(var(--t-radius)*.6);padding:10px 18px;font:inherit;font-weight:600}
+#stage[data-showMeta="off"] .meta{display:none}
+.meta{font-size:12px;color:#8a867e;margin-bottom:calc(var(--t-gap)*.5)}
+#stage[data-align="center"] .demo-card{text-align:center}
+/* PREVIEW-CSS:END */
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1 id="tTitle"></h1>
+    <p id="tSub"></p>
+  </header>
+
+  <div class="stage-shell" id="stageShell">
+    <div class="stage-label"><span>Preview</span><button type="button" id="shrink">Smaller preview</button></div>
+    <div id="stage">
+<!-- PREVIEW-HTML:START -->
+      <div class="demo-card">
+        <div class="meta">Updated 2 min ago</div>
+        <h3 data-text="title">Card title</h3>
+        <p>Some body text so the spacing and size choices are easy to judge at a glance.</p>
+        <button type="button">Primary action</button>
+      </div>
+<!-- PREVIEW-HTML:END -->
+    </div>
+  </div>
+
+  <div id="controls"></div>
+
+  <div class="group">
+    <h2>Anything else for Claude</h2>
+    <div class="card" style="padding:12px 14px">
+      <textarea id="note" placeholder="Optional: 'make the button a bit greener', 'use this on every card', ..."></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button type="button" id="reset">Reset</button>
+    <button type="button" id="copy">Copy</button>
+    <button type="button" id="save" class="primary">Save for Claude</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</div>
+
+<script>
+/* ====== TUNER CONFIG (Claude replaces this per use) ======
+   Control types:
+     range:   {id,type:"range",label,min,max,step,value,unit?:"px"|"rem"|"%"|"",help?}
+     toggle:  {id,type:"toggle",label,value:true|false}           -> data-<id>="on|off", --t-<id>: 1|0
+     select:  {id,type:"select",label,options:[{value,label}],value}  -> data-<id>, --t-<id>
+     segment: same as select, shown as buttons (best for 2-5 choices)
+     color:   {id,type:"color",label,value:"#rrggbb"}               -> --t-<id>
+     text:    {id,type:"text",label,value}                          -> fills [data-text=<id>]
+   Every control's current value is what gets sent back. */
+const TUNER = {
+  key: "design-tuner-demo",          // unique per artifact (draft storage key)
+  title: "Card design",
+  subtitle: "Drag the controls, tap Save, then say ok in the chat.",
+  groups: [
+    { name: "Spacing", controls: [
+      { id:"pad", type:"range", label:"Card padding", min:8, max:40, step:1, value:20, unit:"px" },
+      { id:"gap", type:"range", label:"Space between lines", min:4, max:32, step:1, value:12, unit:"px" },
+    ]},
+    { name: "Size", controls: [
+      { id:"titleSize", type:"range", label:"Title size", min:14, max:36, step:1, value:22, unit:"px" },
+      { id:"bodySize", type:"range", label:"Body size", min:12, max:20, step:0.5, value:15, unit:"px" },
+      { id:"radius", type:"range", label:"Corner roundness", min:0, max:28, step:1, value:12, unit:"px" },
+      { id:"shadow", type:"range", label:"Shadow depth", min:0, max:10, step:1, value:3, unit:"" },
+    ]},
+    { name: "Style", controls: [
+      { id:"font", type:"select", label:"Font", value:"system-ui, sans-serif", options:[
+        {value:"system-ui, sans-serif", label:"System"},
+        {value:"Georgia, serif", label:"Serif"},
+        {value:"ui-monospace, monospace", label:"Mono"} ]},
+      { id:"align", type:"segment", label:"Alignment", value:"left", options:[
+        {value:"left",label:"Left"},{value:"center",label:"Center"} ]},
+      { id:"showMeta", type:"toggle", label:"Show timestamp", value:true },
+      { id:"accent", type:"color", label:"Button color", value:"#2f5bd3" },
+      { id:"cardBg", type:"color", label:"Card background", value:"#ffffff" },
+      { id:"title", type:"text", label:"Title text", value:"Card title" },
+    ]},
+  ],
+};
+/* ====== END CONFIG ====== */
+
+(function(){
+  const stage = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const noteEl = document.getElementById("note");
+  const all = TUNER.groups.flatMap(g => g.controls);
+  const defaults = Object.fromEntries(all.map(c => [c.id, c.value]));
+  let values = {...defaults};
+  const draftKey = "tuner:" + TUNER.key;
+
+  document.getElementById("tTitle").textContent = TUNER.title;
+  document.getElementById("tSub").textContent = TUNER.subtitle || "";
+
+  function setStatus(msg, kind){ statusEl.textContent = msg; statusEl.className = "status" + (kind ? " " + kind : ""); }
+  function fmt(c, v){
+    if (c.type === "range") return v + (c.unit || "");
+    if (c.type === "toggle") return v ? "On" : "Off";
+    if (c.type === "select" || c.type === "segment") { const o = c.options.find(o => o.value === v); return o ? o.label : String(v); }
+    return String(v);
+  }
+
+  function apply(){
+    for (const c of all){
+      const v = values[c.id];
+      if (c.type === "range") stage.style.setProperty("--t-" + c.id, v + (c.unit || ""));
+      else if (c.type === "toggle"){ stage.style.setProperty("--t-" + c.id, v ? "1" : "0"); stage.setAttribute("data-" + c.id, v ? "on" : "off"); }
+      else if (c.type === "select" || c.type === "segment"){ stage.style.setProperty("--t-" + c.id, v); stage.setAttribute("data-" + c.id, v); }
+      else if (c.type === "color") stage.style.setProperty("--t-" + c.id, v);
+      else if (c.type === "text") stage.querySelectorAll('[data-text="' + c.id + '"]').forEach(el => { el.textContent = v; });
+      const out = document.getElementById("v-" + c.id);
+      if (out) out.textContent = fmt(c, v);
+    }
+  }
+
+  let draftTimer = 0;
+  function saveDraft(){
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      try { localStorage.setItem(draftKey, JSON.stringify({values, note: noteEl.value})); } catch(e) {}
+    }, 300);
+  }
+  function change(id, v){ values[id] = v; apply(); saveDraft(); setStatus(""); }
+
+  function el(tag, attrs, text){ const e = document.createElement(tag); for (const k in (attrs||{})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+  function build(){
+    const root = document.getElementById("controls");
+    root.textContent = "";
+    for (const g of TUNER.groups){
+      const sec = el("div", {class:"group"});
+      sec.appendChild(el("h2", null, g.name));
+      const card = el("div", {class:"card"});
+      for (const c of g.controls){
+        const row = el("div", {class:"ctl"});
+        const head = el("div", {class:"ctl-head"});
+        const lab = el("label", {for:"c-" + c.id}, c.label);
+        head.appendChild(lab);
+        if (c.type === "toggle"){
+          const sw = el("span", {class:"switch"});
+          const inp = el("input", {type:"checkbox", id:"c-" + c.id, role:"switch"});
+          inp.checked = !!values[c.id];
+          inp.addEventListener("change", () => change(c.id, inp.checked));
+          sw.appendChild(inp); sw.appendChild(el("span"));
+          head.appendChild(sw);
+          row.appendChild(head);
+        } else {
+          if (c.type !== "text" && c.type !== "color") head.appendChild(el("span", {class:"ctl-val", id:"v-" + c.id}));
+          row.appendChild(head);
+          if (c.type === "range"){
+            const inp = el("input", {type:"range", id:"c-" + c.id, min:c.min, max:c.max, step:c.step || 1});
+            inp.value = values[c.id];
+            inp.addEventListener("input", () => change(c.id, Number(inp.value)));
+            row.appendChild(inp);
+          } else if (c.type === "select"){
+            const s = el("select", {id:"c-" + c.id});
+            for (const o of c.options){ const op = el("option", {value:o.value}, o.label); s.appendChild(op); }
+            s.value = values[c.id];
+            s.addEventListener("change", () => change(c.id, s.value));
+            row.appendChild(s);
+          } else if (c.type === "segment"){
+            const seg = el("div", {class:"seg", role:"group", "aria-label":c.label});
+            for (const o of c.options){
+              const b = el("button", {type:"button", "aria-pressed": String(values[c.id] === o.value)}, o.label);
+              b.addEventListener("click", () => { change(c.id, o.value); seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+              seg.appendChild(b);
+            }
+            row.appendChild(seg);
+          } else if (c.type === "color"){
+            const wrap = el("div", {class:"color-row"});
+            const inp = el("input", {type:"color", id:"c-" + c.id});
+            inp.value = values[c.id];
+            const code = el("code", {id:"v-" + c.id});
+            inp.addEventListener("input", () => change(c.id, inp.value));
+            wrap.appendChild(inp); wrap.appendChild(code);
+            row.appendChild(wrap);
+          } else if (c.type === "text"){
+            const inp = el("input", {type:"text", id:"c-" + c.id});
+            inp.value = values[c.id];
+            inp.addEventListener("input", () => change(c.id, inp.value));
+            row.appendChild(inp);
+          }
+        }
+        if (c.help) row.appendChild(el("div", {class:"ctl-help"}, c.help));
+        card.appendChild(row);
+      }
+      sec.appendChild(card);
+      root.appendChild(sec);
+    }
+    apply();
+  }
+
+  // Restore this viewer's last draft (only keys that still exist)
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey) || "null");
+    if (d && d.values) for (const k in d.values) if (k in defaults) values[k] = d.values[k];
+    if (d && typeof d.note === "string") noteEl.value = d.note;
+  } catch(e) {}
+  noteEl.addEventListener("input", saveDraft);
+  build();
+
+  document.getElementById("shrink").addEventListener("click", e => {
+    const sh = document.getElementById("stageShell");
+    sh.classList.toggle("collapsed");
+    e.currentTarget.textContent = sh.classList.contains("collapsed") ? "Bigger preview" : "Smaller preview";
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    values = {...defaults}; build(); saveDraft(); setStatus("Back to the starting values.");
+  });
+
+  function payload(){
+    const changed = Object.keys(values).filter(k => values[k] !== defaults[k]);
+    return { tuner: TUNER.key, title: TUNER.title, values: {...values}, changed, note: noteEl.value.trim(), savedAt: new Date().toISOString() };
+  }
+  function message(p){
+    const lines = all.map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, p.values[c.id]) + (p.changed.includes(c.id) ? "  [changed]" : ""));
+    return "Design tuner \"" + p.title + "\" final values:\n" + lines.join("\n") + (p.note ? "\nNote: " + p.note : "") + "\nJSON: " + JSON.stringify(p.values);
+  }
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    const text = message(payload());
+    try { await navigator.clipboard.writeText(text); setStatus("Copied. Paste it into the chat.", "ok"); }
+    catch(e) { setStatus("Couldn't copy here. Tap Save instead.", "warn"); }
+  });
+
+  // The db lights up later; the page works without it (Copy still works).
+  let db = null;
+  const use = n => (window.claude && typeof window.claude.use === "function") ? window.claude.use(n) : Promise.resolve(null);
+  const ready = use("db").then(x => { db = x; }, () => {});
+
+  const saveBtn = document.getElementById("save");
+  let saving = false;
+  saveBtn.addEventListener("click", async () => {
+    if (saving) return;
+    saving = true; saveBtn.disabled = true;
+    setStatus("Saving...");
+    const p = payload();
+    try {
+      await Promise.race([ready, new Promise(r => setTimeout(r, 8000))]);
+      if (!db) throw new Error("no db");
+      await db.doc("tuner/final").set(p);
+      setStatus("Saved. Say \"ok\" in the chat and Claude will use exactly these values.", "ok");
+    } catch(e) {
+      setStatus("Couldn't save here. Tap Copy and paste it into the chat.", "warn");
+    } finally { saving = false; saveBtn.disabled = false; }
+  });
+})();
+</script>
