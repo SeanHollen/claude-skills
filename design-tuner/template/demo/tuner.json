@@ -1,6 +1,6 @@
 {
   "title": "Demo: card redesign",
-  "subtitle": "Pick an option, tune it, tap Send to Claude.",
+  "subtitle": "Pick an option, tune it, then send or copy the values.",
   "thread": "9cfc4458-25fc-4f0f-817e-1169dd913dc3",
   "target": "Demo only, not wired to real code.",
   "variants": [
