@@ -37,6 +37,7 @@ What the old Mac had and a fresh one lacks (all fixed 2026-12-13 on Seans-MacBoo
 - node at `/opt/homebrew/bin` (the gate's PATH): `NONINTERACTIVE=1` Homebrew install, then `brew install node`.
 - **Apple's WWDR G3 intermediate in the System keychain** (`sudo security add-certificates -k /Library/Keychains/System.keychain AppleWWDRCAG3.cer`, from apple.com/certificateauthority). Without it the distribution identity shows "0 valid identities" and the build fails with "the distribution certificate isn't in your Keychain". The login keychain does not work for this over ssh (it stays locked).
 - The gate itself: what `scripts/relay-mac-setup.sh` in ~/code/relay does (gate.sh, the four secrets, the restricted `relay-mac` key line), pointed at the new Mac. Keep TWO keys: `relay-mac` restricted to the gate (sandboxed agent runs can read it) and a separate admin key for Claude.
+- gh (`brew install gh`): CI jobs on the Mac call it. And a runner under a system LaunchDaemon has no console: `nohup` there exits ("can't detach from console"), so scripts start background servers with `cmd </dev/null >log 2>&1 &` instead.
 - Repoint `relay-mac-forward.service` (ExecStart args `4422 <ip> 22`) and `~/.ssh/relay-mac.known_hosts` (`relay-mac <host key>`), keep `.old-mac` backups. Check: `scripts/relay-mac status`, then a real `scripts/relay-mac testflight` from a clean worktree at master.
 
 ## Revoking
