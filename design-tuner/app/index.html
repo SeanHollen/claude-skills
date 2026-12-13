@@ -452,7 +452,7 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
     const p = payload();
     const lines = controlsOf(cur()).map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, p.values[c.id]));
     const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + lines.join("\n") + (p.note ? "\nNote: " + p.note : "") + "\nJSON: " + JSON.stringify(p.values);
-    try { await navigator.clipboard.writeText(text); setStatus("Copied.", "ok"); }
+    try { await navigator.clipboard.writeText(text); setStatus(("owner" in spec) ? "Copied." : "Copied. Paste it to your agent.", "ok"); }
     catch(e) { setStatus("Couldn't copy here.", "warn"); }
   });
 
@@ -486,6 +486,10 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
     copyLink.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(url); setStatus("Link copied.", "ok"); } catch(e) { setStatus(url); }
     });
+  } else if (!("owner" in spec)) {
+    // Standalone: plain static files (index.html + tuner.json + variants/) on any host, no tuner server.
+    // Copy is the way back: the user pastes the values to their agent.
+    const c = $("copy"); c.textContent = "Copy for your agent"; c.classList.add("primary");
   } else {
     $("tSub").textContent = (spec.subtitle ? spec.subtitle + " " : "") + "(View only)";
   }
