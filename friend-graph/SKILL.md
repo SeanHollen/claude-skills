@@ -21,7 +21,7 @@ Extract in-person meetups with a specific friend from iMessage history and rende
 2. Their phone number in E.164 format (e.g. `+1XXXXXXXXXX`). If the user gives it as `+1 (XXX) XXX-XXXX`, strip formatting.
 3. Optional: the friend's spouse/partner's first name (used for the `partner` tier label and color). Can be skipped.
 4. Optional: a recurring third friend's first name (used for the `third` tier label and color). Can be skipped.
-5. Output directory — defaults to `~/code/<friend>-chat/` unless the user specifies otherwise.
+5. Output directory — defaults to `<work dir>/<friend>-chat/` (the current project folder) unless the user specifies otherwise.
 
 Do NOT try to guess a phone number from the display name — `imessage-exporter`'s `-t` flag matches handles, not display names, and "does not match any participants" is the failure mode.
 
@@ -99,8 +99,8 @@ Do NOT try to build from a source clone. On cargo 1.76 the source build fails wi
 Using the `FRIEND` and `PHONE` values from Step 0:
 
 ```bash
-mkdir -p ~/code/$FRIEND-chat/$FRIEND-export
-imessage-exporter -f txt -o ~/code/$FRIEND-chat/$FRIEND-export -t "$PHONE"
+mkdir -p "${WORK_DIR:-.}"/$FRIEND-chat/$FRIEND-export
+imessage-exporter -f txt -o "${WORK_DIR:-.}"/$FRIEND-chat/$FRIEND-export -t "$PHONE"
 ```
 
 Notes:
@@ -112,7 +112,7 @@ Notes:
 ### Step 3 — Identify the date range
 
 ```bash
-ls -la ~/code/<friend>-chat/<friend>-export/
+ls -la <work dir>/<friend>-chat/<friend>-export/
 ```
 
 The main 1:1 file is named `<phone>.txt`. Read its first 5 lines and last 5 lines to get the export window.
@@ -144,7 +144,7 @@ When in doubt, mark it as `tentative` rather than dropping it.
 
 ### Step 5 — Build the meetup list file
 
-As you read, maintain `~/code/<friend>-chat/meetup-dates.md`. Use the **Write** tool to create it and the **Edit** tool to append to it (not Write — Write overwrites). Format each entry like:
+As you read, maintain `<work dir>/<friend>-chat/meetup-dates.md`. Use the **Write** tool to create it and the **Edit** tool to append to it (not Write — Write overwrites). Format each entry like:
 
 ```markdown
 - **YYYY-MM-DD** — <one-line summary>; "<quoted message fragment>", "<another quoted fragment>"
@@ -186,7 +186,7 @@ When you've decided on your taxonomy, rename the CSS classes, legend labels, and
 Copy the template file bundled with this skill to the output directory:
 
 ```bash
-cp ~/.claude/skills/friend-graph/template.html ~/code/<friend>-chat/meetup-graph.html
+cp <skill dir>/template.html <work dir>/<friend>-chat/meetup-graph.html
 ```
 
 Then use the **Edit** tool on `meetup-graph.html` to:
@@ -206,7 +206,7 @@ Do NOT regenerate the entire file from scratch via Write — that burns hundreds
 ### Step 8 — Open the result
 
 ```bash
-open ~/code/<friend>-chat/meetup-graph.html
+open <work dir>/<friend>-chat/meetup-graph.html
 ```
 
 ## Data schema reference
@@ -260,7 +260,7 @@ Together these tell you everything about the user's expectations: methodical seq
 ## File layout the skill produces
 
 ```
-~/code/<friend>-chat/
+<work dir>/<friend>-chat/
 ├── <friend>-export/
 │   ├── +<phone>.txt                          # 1:1 DM (usually the biggest file)
 │   ├── +<phone>, +<other>.txt                # group chats containing the friend

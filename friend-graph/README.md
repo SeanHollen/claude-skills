@@ -30,13 +30,13 @@ The graph grays out dates outside your iMessage export window so you can disting
 ## Installation
 
 ```bash
-git clone https://github.com/<your-username>/friend-graph ~/.claude/skills/friend-graph
+git clone https://github.com/<your-username>/friend-graph <your skills folder>/friend-graph
 ```
 
-Or drop the folder manually into `~/.claude/skills/`. Claude Code will auto-register it.
+Or drop the folder manually into your Claude Code skills folder. Claude Code will auto-register it.
 
 ```
-~/.claude/skills/friend-graph/
+<your skills folder>/friend-graph/
 ├── SKILL.md        # Instructions Claude reads when the skill triggers
 ├── template.html   # Calendar template — copied and edited per run
 └── README.md
@@ -57,7 +57,7 @@ Claude will ask you a few questions upfront (friend name, phone number, any recu
 ### Output
 
 ```
-~/code/<friend>-chat/
+<work dir>/<friend>-chat/
 ├── <friend>-export/          # raw iMessage .txt files
 ├── meetup-dates.md           # human-readable meetup list with evidence
 └── meetup-graph.html         # the calendar — open in any browser

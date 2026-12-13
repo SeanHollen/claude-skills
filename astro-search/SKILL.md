@@ -1,20 +1,20 @@
 ---
 name: astro-search
-description: Search public telescope data (NASA Roman, JWST, Hubble, TESS, Rubin/LSST, Euclid, Gaia, ZTF...) for new things - asteroids/moving objects, brown dwarfs, variable stars, transients, colour outliers - using AWS spot compute for the bulk work and a Claude review swarm (Haiku -> Sonnet -> Opus) on Sean's subscription to vet image crops. Use when Sean wants to "do astronomy", look for discoveries in a new data release, analyse telescope images, find asteroids/brown dwarfs/variables, or re-run/extend the Roman search. Reuses the working infrastructure in ~/code/roman-search (cost-capped EC2, unattended driver, auto-relaunch, fixer agents, dashboard).
+description: Search public telescope data (NASA Roman, JWST, Hubble, TESS, Rubin/LSST, Euclid, Gaia, ZTF...) for new things - asteroids/moving objects, brown dwarfs, variable stars, transients, colour outliers - using AWS spot compute for the bulk work and a Claude review swarm (Haiku -> Sonnet -> Opus) on the user's subscription to vet image crops. Use when the user wants to "do astronomy", look for discoveries in a new data release, analyse telescope images, find asteroids/brown dwarfs/variables, or re-run/extend the Roman search. Reuses a working reference project (cost-capped EC2, unattended driver, auto-relaunch, fixer agents, dashboard).
 ---
 
 # astro-search: amateur discovery searches in public telescope data
 
-First built 2026-12-08/09 for NASA Roman's first public data (`~/code/roman-search`, read its CLAUDE.md).
-Everything there works end to end; **start a new search by copying that project, not from scratch.**
+Before starting, read `~/.claude/skill-notes/astro-search.md` if it exists: it holds this machine's paths, URLs and services for this skill.
+
+A first search was built for NASA Roman's first public data; its project is the reference (`<reference project>`, see the notes file). Everything there works end to end; **start a new search by copying that project, not from scratch.**
 
 ## Before anything: cost + approval
-- Estimate the AWS cost and get Sean's explicit cap with AskUserQuestion (Roman: approved $100, actual ~$9.50
+- Estimate the AWS cost and get the user's explicit cap with AskUserQuestion (Roman: approved $100, actual ~$9.50
   for 216k catalogs, about 16 instance-hours of r6a.8xlarge spot). Record the approval in the project CLAUDE.md.
-- Claude review runs on Sean's subscription via `claude -p` (no API bill). Sean wants it "token maxed":
-  big candidate lists are fine, the subscription is the budget. He wants failures fixed by agents, not pings.
+- Claude review runs on the user's subscription via `claude -p` (no API bill). Big candidate lists are fine, the subscription is the budget. Failures should be fixed by agents, not pings.
 - Reading public AWS Open Data buckets is free **in-region** (stpubdata etc. are us-east-1). Downloading
-  to this PC costs egress (~$0.09/GB), so do bulk reads on EC2 in us-east-1, bring back only small outputs.
+  to the local machine costs egress (~$0.09/GB), so do bulk reads on EC2 in us-east-1, bring back only small outputs.
 
 ## Where the data is
 - **Roman**: `s3://stpubdata/roman/public/<program>/{L2,L3,L4}/` anonymous. L2 `*_cal.asdf` (~250 MB/detector
@@ -37,21 +37,21 @@ Everything there works end to end; **start a new search by copying that project,
 4. `crops.py`: 64x64 px cut-outs from L2 images (WCS invert), asinh stretch, labelled PNG panels.
 5. `review.py`: Claude swarm. Tier 1 Haiku on everything (batches of 12), tier 2 Sonnet on real/unsure
    interest >= 5 (batches of 6), `claude -p --allowedTools Read --output-format json`, cached per batch,
-   stops on usage limits and resumes. Then Opus writes `data/report.md` and t3-msg sends it to Sean.
+   stops on usage limits and resumes. Then Opus writes `data/report.md` and it is sent to the user.
 
-## Infrastructure to reuse (all in ~/code/roman-search)
+## Infrastructure to reuse (all in the reference project)
 - `aws_ctl.py`: setup (key, SG ssh-from-my-IP, private results bucket, instance role), `launch --hours H`
   (spot, bid ceiling, InstanceInitiatedShutdownBehavior=terminate, `shutdown -h +N` dead-man switch in
   user-data), `status`, `terminate`, `watchdog` (ledger of upper-bound spend; kills at 90% of cap).
-  Change PROJECT/BUCKET constants for a new project. IAM user claude-1 (AdministratorAccess, no Cost Explorer).
+  Change PROJECT/BUCKET constants for a new project.
   Spot vCPU quota is 32 (one 8xlarge at a time; a terminating instance still counts for a minute or two).
 - `pipeline.sh`: runs steps, syncs to S3 after each step AND every 10 min in the background.
 - `orchestrate.py` (systemd user service): waits for PIPELINE_DONE, relaunches on spot reclaim (resume.sh),
   stall check (log unchanged 60 min), terminates EC2, downloads, runs reviews, report, message.
-  `escalate()` opens a T3 thread with an acting Opus fixer (`t3-msg --act --no-notify`) instead of pinging Sean.
+  `escalate()` opens an agent thread with an acting Opus fixer instead of pinging the user.
 - `resume.sh <ip>`: bootstrap a fresh instance from S3 state and restart the pipeline.
 - `dashboard/`: stdlib server + phone page (stages, progress, spend chart, verdicts, top candidates),
-  systemd + Tailscale Serve (Roman: :8449).
+  served by a systemd service behind a private URL.
 - Timers: `<name>-watchdog.timer` every 5 min.
 
 ## Do
@@ -79,9 +79,9 @@ Everything there works end to end; **start a new search by copying that project,
 - Don't use ThreadPool for CPU work (GIL); use ProcessPool.
 - Don't rely on the first spot instance surviving: ~every few hours one got reclaimed
   (instance-terminated-no-capacity). Save often, make every step resumable.
-- Don't use sudo/root remotely: Sean's root-approval hook blocks it in bypass mode (py-spy needs root, so
+- Don't use sudo/root remotely: a root-approval hook may block it in unattended mode (py-spy needs root, so
   profile with cProfile + signal.alarm instead).
-- Don't download L3 coadds or whole image sets; don't egress large data to this PC.
+- Don't download L3 coadds or whole image sets; don't egress large data to the local machine.
 - Don't trust bright "transients" in crowded fields, or slow extended "movers" far from the ecliptic.
 
 ## Ideas not yet built

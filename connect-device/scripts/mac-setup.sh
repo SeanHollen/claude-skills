@@ -1,14 +1,14 @@
 #!/bin/bash
-# connect-device: give the Linux box full access to this Mac. Sean pastes ONE line; macOS shows ONE normal password box.
+# connect-device: give the Linux box full access to this Mac. The user pastes ONE line; macOS shows ONE normal password box.
 # Placeholders __BOX__ (ip:port of the Linux box) and __KEY__ (an admin public key) are filled in by serve.sh.
-# Reports each step to http://__BOX__/r--<step> so Claude reads progress from the server log; Sean reads nothing back.
+# Reports each step to http://__BOX__/r--<step> so the agent reads progress from the server log; the user reads nothing back.
 set +e
 BOX=__BOX__
 KEY='__KEY__'
 U=$(whoami)
 ping() { curl -s --max-time 5 "http://$BOX/r--$1" >/dev/null 2>&1; }
 ping start
-# 1. Claude's key (no admin needed)
+# 1. The agent's key (no admin needed)
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 grep -qF "$KEY" ~/.ssh/authorized_keys 2>/dev/null || echo "$KEY" >> ~/.ssh/authorized_keys
 chmod 600 ~/.ssh/authorized_keys; ping key

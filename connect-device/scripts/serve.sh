@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # connect-device/serve.sh <mac|linux> [port]: fill in the setup script and serve it on this box's LAN address, then print the
-# ONE line for Sean (as a copy block in the chat). Progress lands in ~/.local/share/connect-device/server.log as GET /r--<step>.
+# ONE line for the user (as a copy block in the chat). Progress lands in $CONNECT_DEVICE_DIR/server.log as GET /r--<step>.
+# CONNECT_DEVICE_DIR defaults to $XDG_DATA_HOME/connect-device (or $HOME/.local/share/connect-device).
 # Key: ~/.ssh/device-admin (made on first use; never give this key to sandboxed agent runs).
 set -euo pipefail
 kind=${1:?mac or linux}; port=${2:-8899}
 here=$(cd "$(dirname "$0")" && pwd)
-D=~/.local/share/connect-device; mkdir -p "$D/www"
+D=${CONNECT_DEVICE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/connect-device}; mkdir -p "$D/www"
 [ -f ~/.ssh/device-admin ] || ssh-keygen -q -t ed25519 -N '' -C device-admin -f ~/.ssh/device-admin
 ip=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oP 'src \K[\d.]+')
 key=$(cat ~/.ssh/device-admin.pub)

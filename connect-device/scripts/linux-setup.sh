@@ -12,7 +12,7 @@ grep -qF "$KEY" ~/.ssh/authorized_keys 2>/dev/null || echo "$KEY" >> ~/.ssh/auth
 chmod 600 ~/.ssh/authorized_keys; ping key
 echo "Enter your password once (invisible as you type is normal):"
 # sudo -v reads the password from the terminal FIRST; the write below then uses the cached login. Never put </dev/tty on a
-# piped command: it steals the pipe's input and the command waits for typing (2026-12-13 bug).
+# piped command: it steals the pipe's input and the command waits for typing.
 sudo -v </dev/tty
 printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$U" > /tmp/cd-sudoers
 sudo visudo -cf /tmp/cd-sudoers && sudo install -m 440 -o root -g root /tmp/cd-sudoers /etc/sudoers.d/claude

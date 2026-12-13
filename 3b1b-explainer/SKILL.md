@@ -1,11 +1,13 @@
 ---
 name: 3b1b-explainer
-description: Build a 3Blue1Brown-style visual explainer of a math, CS or science idea (a paper, a tweet about a result, an algorithm, a proof) as a phone-friendly Claude Artifact with manim animations. Use when Sean says "3b1b explanation", "explain this like 3Blue1Brown", "make an explainer", "visualize how this works", "animate this", or shares a paper or tweet and asks what it means.
+description: Build a 3Blue1Brown-style visual explainer of a math, CS or science idea (a paper, a tweet about a result, an algorithm, a proof) as a phone-friendly Claude Artifact with manim animations. Use when the user says "3b1b explanation", "explain this like 3Blue1Brown", "make an explainer", "visualize how this works", "animate this", or shares a paper or tweet and asks what it means.
 ---
 
 # 3b1b-style explainers
 
-The finished product is a Claude Artifact that Sean opens on his iPhone. It has short sections, and each section has one idea, one **step-through animation** and as little text as possible. The animation is a stepper, not a video (Sean, 2026-11-26). It has two modes. **Next / Back** (and the progress dots) jump straight to a step's finished picture with nothing playing, so Sean can read everything while it stays paused. **Play** animates from the current step and keeps going through the steps until he taps Pause.
+Before starting, read `~/.claude/skill-notes/3b1b-explainer.md` if it exists: it holds this machine's paths, URLs and services for this skill.
+
+The finished product is a Claude Artifact that the user opens on their phone. It has short sections, and each section has one idea, one **step-through animation** and as little text as possible. The animation is a stepper, not a video. It has two modes. **Next / Back** (and the progress dots) jump straight to a step's finished picture with nothing playing, so the user can read everything while it stays paused. **Play** animates from the current step and keeps going through the steps until they tap Pause.
 
 ## 1. Understand the subject first
 
@@ -13,7 +15,7 @@ The finished product is a Claude Artifact that Sean opens on his iPhone. It has 
 - Find the one sentence the viewer should leave with. Then find the 4 to 10 steps that build up to it, from what a smart non-expert already knows.
 - Be accurate. If you simplify, say so in one short line on the page. Never invent details of a result. If you don't know how something works, show less.
 
-- **Ground every animation in the real objects** (Sean, 2026-11-26, about Pan): start from the thing the viewer knows, such as the actual matrices A, B and C, and show how each abstract symbol maps onto it before working with the abstraction. A grid of colored squares labeled "terms" means nothing until you've shown which matrix entries they are and where each one ends up.
+- **Ground every animation in the real objects**: start from the thing the viewer knows, such as the actual matrices A, B and C, and show how each abstract symbol maps onto it before working with the abstraction. A grid of colored squares labeled "terms" means nothing until you've shown which matrix entries they are and where each one ends up.
 - **Make each entry's pseudocode self-contained.** Don't call a helper that is only defined in another section. Restate it, or write the algorithm out in full with comments, and say plainly when a detail is simplified.
 - **Check the construction in a real source before animating it.** If you can't explain where every term goes, look it up rather than hand-waving. Papers on arXiv and the ACM digital library usually spell it out.
 
@@ -32,21 +34,21 @@ Patterns that work:
 - **A chart.** `Axes` or `NumberLine` with a moving dot for progress or record values.
 - **Elimination.** Fade most things to grey and keep the survivors in yellow.
 
-## 3. Steps and pacing (Sean's feedback, 2026-11-26)
+## 3. Steps and pacing 
 
-- **Aim for about 20 steps per animation** (Sean, 2026-11-26: "I expect like 20 keyframes, not 4"). `Base` makes every `self.play()` its own step automatically. A `title()` or `caption()` joins the play right after it. `self.wait()` is never a step. A pure `FadeOut` never ends a step, because it joins the next one. Use `with self.group():` to merge a burst of quick plays into one step, and `self.step()` to force a break. For a long, carefully staged scene, set `auto = False` and place `self.step()` by hand (see `Strassen`).
-- **End every step at its peak** (Sean, 2026-11-26): the step's last frame is what he sees when paused, so it must show the step's point at full strength, with highlights lit and the new formula written. Never end a step with a reset, an un-highlight, a fade-back or an `Indicate`/`Flash` (they return to normal). Do the un-highlighting at the start of the next step, in the same play that lights the next thing. Use persistent color changes (`set_fill`/`set_stroke`) for anything that must stay visible.
+- **Aim for about 20 steps per animation** (not 4). `Base` makes every `self.play()` its own step automatically. A `title()` or `caption()` joins the play right after it. `self.wait()` is never a step. A pure `FadeOut` never ends a step, because it joins the next one. Use `with self.group():` to merge a burst of quick plays into one step, and `self.step()` to force a break. For a long, carefully staged scene, set `auto = False` and place `self.step()` by hand (see `Strassen`).
+- **End every step at its peak**: the step's last frame is what the viewer sees when paused, so it must show the step's point at full strength, with highlights lit and the new formula written. Never end a step with a reset, an un-highlight, a fade-back or an `Indicate`/`Flash` (they return to normal). Do the un-highlighting at the start of the next step, in the same play that lights the next thing. Use persistent color changes (`set_fill`/`set_stroke`) for anything that must stay visible.
 - **Split simultaneous animations into separate plays** to get more steps: one row at a time, one term at a time, one arc at a time.
-- **Every step must end on a frame with content** (Sean: "each keyframe should have content"). After `build.sh`, run the blank-frame check below and fix any step whose end frame is empty, usually by moving a clear-out into the next step.
+- **Every step must end on a frame with content**. After `build.sh`, run the blank-frame check below and fix any step whose end frame is empty, usually by moving a clear-out into the next step.
 - Inside a step there's a short reading pause after new text, handled automatically by `Base`.
 - Only one caption on screen at a time, at the bottom. The title stays at the top.
 - The last frame of the last step becomes the poster, so the section looks complete before anyone taps Start.
-- Keep each video to 20 to 60 s, except for a central algorithm or proof. **Show every equation step there** (Sean, 2026-11-26, about Strassen): build each formula on the picture one at a time, then expand and verify it (for example, cross out the terms that cancel). 2 to 3 min is fine. A summary slide of the final formulas is not enough. `Strassen` in `example_scenes.py` is the model.
+- Keep each video to 20 to 60 s, except for a central algorithm or proof. **Show every equation step there**: build each formula on the picture one at a time, then expand and verify it (for example, cross out the terms that cancel). 2 to 3 min is fine. A summary slide of the final formulas is not enough. `Strassen` in `example_scenes.py` is the model.
 - Text must be readable at phone width. Caption size 28 and formulas 34 or larger, at 720p.
 
 ## 4. Tools
 
-Manim Community is installed without root (details in `~/code/manim/CLAUDE.md`). The `manim` command is on PATH and includes LaTeX (TinyTeX) for `MathTex`.
+Manim Community should be installed (see the notes file). The `manim` command should be on PATH and include LaTeX (TinyTeX) for `MathTex`.
 
 Files in this skill's `lib/`:
 - `style.py`: color tokens, `T()` for text, `M()` for math, and the `Base` scene class (title, caption with automatic reading pauses, auto-wait after `Write`), plus `grid()`. Copy it next to your scene file and `from style import *`.
@@ -66,11 +68,11 @@ Tile each scene's `NN.jpg` step-end frames with ffmpeg (`-pattern_type glob -i '
 
 ## 6. Build and publish the page
 
-- Folder: `~/code/artifacts/<short-name>/` with `index.html`, `media/` (MP4 and JPG), `scenes/` (the scene file, `style.py`, `build.sh`) and `ARTIFACT.md`. This follows the global artifact rules.
+- Folder: `<artifacts dir>/<short-name>/` with `index.html`, `media/` (MP4 and JPG), `scenes/` (the scene file, `style.py`, `build.sh`) and `ARTIFACT.md`. Follow the user's artifact storage rules if they have any.
 - Page style: dark blackboard look (the same tokens as `style.py`), a single column, Newsreader serif plus IBM Plex Mono.
 - Embed each animation with the stepper block from `lib/stepper.html` (`data-scene="X"`).
 - Keep the text short: a heading and one or two sentences per section. Put details (pseudocode, caveats) after the video, never before it.
 - Publishing: supporting files must be under the scratchpad or the working directory. Copy `media/steps` and `media/steps.json` into `<scratchpad>/pub/media/`, then publish `index.html` with `root` set to that pub folder and a `files` map of every file (make it with an os.walk script). A publish takes at most 255 files, so split bigger sets across 2 publishes to the same path.. Because of the file count, the gallery won't make a thumbnail automatically. To update, publish again from the same `index.html` path.
-- Commit in `~/code/artifacts` and give Sean the link on the last line.
+- Commit in the artifacts repo if there is one and give the user the link on the last line.
 
-Reference builds: `~/code/artifacts/matmul-nine-fourths/` (canvas-only explainer) and `~/code/artifacts/matmul-algorithms/` (manim steppers plus pseudocode).
+Reference builds, if present, are listed in the notes file.
