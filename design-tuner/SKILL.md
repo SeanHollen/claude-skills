@@ -11,7 +11,7 @@ Read `~/code/design-tuner/CLAUDE.md` only if something in the service itself nee
 
 A control he has moved off its starting value turns orange (dot by the label, orange slider, "was X" by the value) and gets its own small Reset button that puts back just that setting (Sean, 2026-12-13); the bottom bar's Reset still resets the whole option. Nothing to do per tuner.
 
-Page layout (the page itself never scrolls, so the phone browser's bar doesn't slide in and out; only the settings scroll, in their own area: Sean, 2026-12-13): option tabs (only when there are 2+ variants) → fixed live preview → controls grouped in cards → "Anything else for Claude" note → bottom bar: Reset, Copy, **Send to Claude**, plus a "Public: on/off" pill at the top.
+Page layout (no title or description text at the top: the Public pill sits in the preview's row; sections are full-width bars with a chevron and Open/Close; the page itself never scrolls, so the phone browser's bar doesn't slide in and out; only the settings scroll, in their own area: Sean, 2026-12-13): option tabs (only when there are 2+ variants) → fixed live preview → controls grouped in cards → "Anything else for Claude" note → bottom bar: Reset, Copy, **Send to Claude**, plus a "Public: on/off" pill at the top.
 
 ## Make one
 
