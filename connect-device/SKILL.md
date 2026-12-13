@@ -5,7 +5,7 @@ description: Get full remote access to another computer of Sean's (a new Mac, a 
 
 # Connect to a new device
 
-Sean, 2026-12-13, after the first try took 20 minutes: "it takes 10 seconds". The target: **one copy block, one password, done.**
+Sean, 2026-12-13, after the first try took about two hours ("unacceptable"; "it takes 10 seconds" to give a copy button). The target: **Sean spends 15 seconds: one copy block, one password box, done.** Everything after that is Claude's job.
 
 ## The rules that made it slow last time (do not repeat)
 
