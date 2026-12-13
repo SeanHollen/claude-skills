@@ -1,0 +1,12 @@
+<style>
+.demo-list{background:#fff;border-radius:10px;color:#1d1c1a;font-size:var(--t-textSize)}
+.demo-list .row{display:flex;align-items:center;gap:12px;padding:var(--t-rowPad) 12px}
+#stage[data-dividers="on"] .demo-list .row+.row{border-top:1px solid #e6e3dd}
+.demo-list .ic{width:var(--t-iconSize);height:var(--t-iconSize);border-radius:8px;background:var(--t-accent);flex:none;opacity:.85}
+.demo-list small{display:block;color:#8a867e;font-size:.8em}
+</style>
+<div class="demo-list">
+  <div class="row"><span class="ic"></span><div>First item<small>Updated 2 min ago</small></div></div>
+  <div class="row"><span class="ic"></span><div>Second item<small>Yesterday</small></div></div>
+  <div class="row"><span class="ic"></span><div>Third item<small>Last week</small></div></div>
+</div>

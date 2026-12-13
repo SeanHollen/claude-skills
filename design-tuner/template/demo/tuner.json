@@ -1,0 +1,46 @@
+{
+  "title": "Demo: card redesign",
+  "subtitle": "Pick an option, tune it, tap Send to Claude.",
+  "thread": "9cfc4458-25fc-4f0f-817e-1169dd913dc3",
+  "target": "Demo only, not wired to real code.",
+  "variants": [
+    {"id": "card", "label": "Card", "description": "Classic card with a button.",
+     "groups": [
+      {"name": "Spacing", "controls": [
+        {"id": "pad", "type": "range", "label": "Card padding", "min": 8, "max": 40, "step": 1, "value": 20, "unit": "px"},
+        {"id": "gap", "type": "range", "label": "Space between lines", "min": 4, "max": 32, "step": 1, "value": 12, "unit": "px"}]},
+      {"name": "Size", "controls": [
+        {"id": "titleSize", "type": "range", "label": "Title size", "min": 14, "max": 36, "step": 1, "value": 22, "unit": "px"},
+        {"id": "bodySize", "type": "range", "label": "Body size", "min": 12, "max": 20, "step": 0.5, "value": 15, "unit": "px"},
+        {"id": "radius", "type": "range", "label": "Corner roundness", "min": 0, "max": 28, "step": 1, "value": 12, "unit": "px"},
+        {"id": "shadow", "type": "range", "label": "Shadow depth", "min": 0, "max": 10, "step": 1, "value": 3, "unit": ""}]},
+      {"name": "Style", "controls": [
+        {"id": "font", "type": "select", "label": "Font", "value": "system-ui, sans-serif", "options": [
+          {"value": "system-ui, sans-serif", "label": "System"}, {"value": "Georgia, serif", "label": "Serif"}, {"value": "ui-monospace, monospace", "label": "Mono"}]},
+        {"id": "align", "type": "segment", "label": "Alignment", "value": "left", "options": [{"value": "left", "label": "Left"}, {"value": "center", "label": "Center"}]},
+        {"id": "showMeta", "type": "toggle", "label": "Show timestamp", "value": true},
+        {"id": "accent", "type": "color", "label": "Button color", "value": "#2f5bd3"},
+        {"id": "title", "type": "text", "label": "Title text", "value": "Card title"}]}
+     ]},
+    {"id": "list", "label": "Compact list", "description": "Dense rows, no card chrome.",
+     "groups": [
+      {"name": "Spacing", "controls": [
+        {"id": "rowPad", "type": "range", "label": "Row height padding", "min": 4, "max": 24, "step": 1, "value": 10, "unit": "px"},
+        {"id": "iconSize", "type": "range", "label": "Icon size", "min": 16, "max": 48, "step": 1, "value": 32, "unit": "px"}]},
+      {"name": "Type", "controls": [
+        {"id": "textSize", "type": "range", "label": "Text size", "min": 12, "max": 20, "step": 0.5, "value": 15, "unit": "px"},
+        {"id": "dividers", "type": "toggle", "label": "Dividers between rows", "value": true},
+        {"id": "accent", "type": "color", "label": "Icon color", "value": "#2f5bd3"}]}
+     ]},
+    {"id": "hero", "label": "Big hero", "description": "One large block with a bold headline.",
+     "groups": [
+      {"name": "Size", "controls": [
+        {"id": "headSize", "type": "range", "label": "Headline size", "min": 24, "max": 56, "step": 1, "value": 36, "unit": "px"},
+        {"id": "pad", "type": "range", "label": "Padding", "min": 16, "max": 64, "step": 2, "value": 32, "unit": "px"},
+        {"id": "weight", "type": "segment", "label": "Headline weight", "value": "700", "options": [{"value": "500", "label": "Medium"}, {"value": "700", "label": "Bold"}, {"value": "900", "label": "Black"}]}]},
+      {"name": "Color", "controls": [
+        {"id": "bg", "type": "color", "label": "Background", "value": "#1d2b4f"},
+        {"id": "fg", "type": "color", "label": "Text", "value": "#ffffff"}]}
+     ]}
+  ]
+}

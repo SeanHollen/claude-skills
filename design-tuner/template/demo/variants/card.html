@@ -1,0 +1,15 @@
+<style>
+.demo-card{background:#fff;border-radius:var(--t-radius);padding:var(--t-pad);box-shadow:0 calc(var(--t-shadow)*1px) calc(var(--t-shadow)*3px) rgba(0,0,0,calc(var(--t-shadow)*.03));color:#1d1c1a;font-family:var(--t-font)}
+.demo-card h3{margin:0 0 calc(var(--t-gap)*.5);font-size:var(--t-titleSize);line-height:1.2}
+.demo-card p{margin:0 0 var(--t-gap);font-size:var(--t-bodySize);color:#55524c}
+.demo-card button{background:var(--t-accent);color:#fff;border:0;border-radius:calc(var(--t-radius)*.6);padding:10px 18px;font:inherit;font-weight:600}
+.demo-card .meta{font-size:12px;color:#8a867e;margin-bottom:calc(var(--t-gap)*.5)}
+#stage[data-showMeta="off"] .meta{display:none}
+#stage[data-align="center"] .demo-card{text-align:center}
+</style>
+<div class="demo-card">
+  <div class="meta">Updated 2 min ago</div>
+  <h3 data-text="title">Card title</h3>
+  <p>Some body text so the spacing and size choices are easy to judge at a glance.</p>
+  <button type="button">Primary action</button>
+</div>

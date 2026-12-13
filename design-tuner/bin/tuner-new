@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Create a new tuner from the template and point Save at the calling agent thread.
+# Usage: tuner-new <name> [thread-id]   (thread defaults to $T3CODE_THREAD_ID)
+# Env: DT_TUNERS (tuners folder, default <skill>/tuners), DT_BASE_URL (printed link prefix)
+set -euo pipefail
+name="${1:?usage: tuner-new <name> [thread-id]}"
+thread="${2:-${T3CODE_THREAD_ID:-}}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tuners="${DT_TUNERS:-$root/tuners}"
+[[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || { echo "name must be lowercase kebab-case" >&2; exit 1; }
+dest="$tuners/$name"
+[ -e "$dest" ] && { echo "exists: $dest" >&2; exit 1; }
+mkdir -p "$tuners"; cp -r "$root/template/demo" "$dest"
+rm -f "$dest/saved.json" "$dest/history.jsonl"
+python3 - "$dest/tuner.json" "$thread" <<'PY'
+import json, sys
+p, t = sys.argv[1], sys.argv[2]
+d = json.load(open(p)); d["thread"] = t
+json.dump(d, open(p, "w"), indent=2)
+PY
+echo "$dest"
+echo "${DT_BASE_URL:-http://127.0.0.1:4440/tuner/}$name/"

@@ -7,7 +7,9 @@ description: Build a phone-friendly tuner page (hosted on this machine) that sho
 
 Before starting, read `~/.claude/skill-notes/design-tuner.md` if it exists: it holds this machine's paths, URLs and services for this skill.
 
-The tuner runs as a small web service (`<tuner app dir>/server.py`) behind a public/private URL. Each tuner lives at `<public base URL>/tuner/<name>/`; the index of all tuners is `<public base URL>/tuner/`. Read the service's own CLAUDE.md (see the notes file) only if something in the service itself needs changing.
+The tuner runs as a small web service that ships **inside this skill folder**: `server.py` (stdlib Python, no dependencies), `app/index.html` (the one shared page that draws every slider, mark, toggle, section card, the preview/settings split handle and Send), `bin/tuner-new` and `template/demo` (the starter tuner). Never rewrite these per tuner: a tuner is only data (`tuner.json` plus preview HTML), so every tuner looks and behaves the same. Improvements to the controls go into `app/index.html` here and reach every tuner. Each tuner lives at `<public base URL>/tuner/<name>/`; the index of all tuners is `<public base URL>/tuner/`.
+
+**Setup (once per machine, skip if the service already runs):** run `python3 <skill dir>/server.py` as a long-running service (e.g. a systemd user unit) with these environment variables: `DT_BASE_URL` (the public URL prefix ending in `/tuner/`), `DT_TUNERS` (a folder outside the skill for the tuners, e.g. `~/code/design-tuner/tuners`), optionally `DT_PORT` (default 4440), `DT_STATE` (default `~/.local/share/design-tuner`) and `DT_SEND_CMD` (command that posts a message into an agent thread; thread id and message are appended; default T3 Code's `t3 thread send`). Put it behind a URL the user's phone can open; private viewers are recognised by Tailscale's `Tailscale-User-Login` header, anyone else sees a tuner only when its public switch is on. Record the chosen values in the notes file.
 
 A control moved off its starting value turns orange (dot by the label, orange slider, "was X" by the value) and gets its own small Reset button that puts back just that setting; the bottom bar's Reset still resets the whole option. Nothing to do per tuner.
 
@@ -15,7 +17,7 @@ Page layout (a drag handle between the preview and the settings resizes the two 
 
 ## Make one
 
-1. `<tuner app dir>/bin/tuner-new <name>` (kebab-case). It copies `tuners/demo` and sets `thread` to the current agent thread (the notes file says which environment variable holds its id), so Send messages **this** conversation. Prints the folder and URL.
+1. `DT_TUNERS=<tuners dir> DT_BASE_URL=<public base URL>/tuner/ <skill dir>/bin/tuner-new <name>` (kebab-case). It copies `template/demo` and sets `thread` to the current agent thread (the notes file says which environment variable holds its id), so Send messages **this** conversation. Prints the folder and URL.
 2. Edit `tuners/<name>/tuner.json`:
    - `title`, `subtitle`, and `target`: which real files and selectors/props the values map to (the receiving turn uses it).
    - `variants`: `[{id, label, description?, groups}]`. **One variant** for tuning a single design (no tabs shown). **2-4 variants** for a redesign: genuinely different approaches (layout, structure, density), each with its own controls. Shared controls can go in top-level `groups`, used by any variant without its own.

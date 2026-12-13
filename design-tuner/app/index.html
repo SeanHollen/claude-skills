@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design Tuner</title>
+<style>
+/* ====== Tuner shell tokens (leave alone) ====== */
+:root{
+  --bg:#f6f5f2; --panel:#ffffff; --ink:#1d1c1a; --muted:#6b6862; --line:#e3e0da;
+  --accent:#2f5bd3; --accent-ink:#fff; --track:#dcd8d0; --chg:#c2410c; --chg-ink:#fff; --ok:#1f7a4d; --warn:#9a5b00;
+  --stage-bg:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141413; --panel:#1e1d1b; --ink:#ecebe7; --muted:#9c9890; --line:#33312d;
+    --accent:#7f9dff; --accent-ink:#0e1430; --track:#3a3833; --chg:#ffa94d; --chg-ink:#2a1500; --ok:#5fcf98; --warn:#f0b35a;
+    --stage-bg:#1a1a18;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141413; --panel:#1e1d1b; --ink:#ecebe7; --muted:#9c9890; --line:#33312d;
+  --accent:#7f9dff; --accent-ink:#0e1430; --track:#3a3833; --chg:#ffa94d; --chg-ink:#2a1500; --ok:#5fcf98; --warn:#f0b35a;
+  --stage-bg:#1a1a18;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+/* the page itself never scrolls (user feedback: on the phone the browser's bottom bar slid in and out as the page
+   scrolled and bumped everything up and down). Title, preview and the button bar stay put; only the settings scroll, in
+   their own area, like the preview does. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh}
+.wrap{max-width:720px;width:100%;box-sizing:border-box;margin:0 auto;padding:0 16px;flex:1;min-height:0;display:flex;flex-direction:column}
+.scroller{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 24px}
+header.top{display:none}
+header.top h1{font-size:17px;margin:0;font-weight:650}
+header.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
+
+/* Preview: sticky so it stays visible while you drag sliders below */
+.stage-shell{flex:none;position:relative;z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.stage-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.split{flex:none;height:26px;margin:4px -16px -10px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:row-resize;background:var(--panel);border-top:1px solid var(--line);-webkit-tap-highlight-color:transparent}
+.split span{width:48px;height:5px;border-radius:3px;background:var(--muted)}
+.split.drag span{background:var(--accent)}
+.stage-label button{font:inherit;text-transform:none;letter-spacing:0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:2px 8px;cursor:pointer}
+#stage{background:var(--stage-bg);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:38dvh;padding:16px}
+.stage-shell.collapsed #stage{max-height:22dvh}
+
+/* Controls */
+.group{margin-top:18px}
+.group h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 6px;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 14px}
+.ctl{padding:8px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border-bottom:0}
+.ctl-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ctl-head label{font-weight:550;flex:1}
+.ctl-reset{display:none;align-items:center;font:inherit;font-size:12px;font-weight:600;color:var(--chg);background:none;border:1px solid var(--chg);border-radius:9px;padding:0 9px;min-height:28px;cursor:pointer;flex:none}
+.ctl.changed .ctl-reset{display:inline-flex}
+.ctl-val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+.ctl-help{color:var(--muted);font-size:12.5px;margin-top:2px}
+input[type=range]{width:100%;margin:2px 0 0;height:30px;accent-color:var(--accent);touch-action:pan-y}
+select{width:100%;margin-top:8px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]{width:100%;margin-top:8px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seg button{flex:1 1 auto;min-height:40px;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.switch{position:relative;width:52px;height:32px;flex:none}
+.switch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1}
+.switch span{pointer-events:none;position:absolute;inset:0;background:var(--track);border-radius:16px;transition:background .15s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+/* marks sit ON the slider: the tick crosses the track, its value and name in one small line right under it; close marks
+   put their label one line lower. No "Matches:" line: the tick of a matching value turns green (user feedback: compact) */
+.marks{position:relative;height:14px;margin:-21px 0 0;pointer-events:none}
+.marks.named{height:27px}
+.marks.named.two{height:38px}
+.marks button{position:absolute;top:0;transform:translateX(-50%);background:none;border:0;padding:0;margin:0;font:inherit;font-size:10px;line-height:11px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-variant-numeric:tabular-nums;pointer-events:auto;white-space:nowrap}
+.marks button::before{content:"";width:2px;height:12px;border-radius:1px;background:var(--ink);opacity:.55}
+.marks button .lbl{display:flex;gap:3px}
+.marks button .nm{max-width:60px;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.marks button.low .lbl{margin-top:11px}
+.marks button.hit{color:var(--ok);font-weight:700}
+.marks button.hit::before{background:var(--ok);opacity:1;width:3px}
+.match{font-size:12px;color:var(--ok);min-height:15px}
+/* section headers are a full-width bar with a chevron: tap to open or close (user feedback: "make it way more obvious") */
+.group{margin-top:10px}
+/* header and its settings are ONE card: the header is the card's top row, a hairline under it when open (user feedback: 
+   the header must not look like its own section) */
+.group h2{cursor:pointer;display:flex;align-items:center;gap:8px;font-size:14.5px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:650;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:0 14px;min-height:46px;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}
+.group:not(.plain) > .card{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:0}
+.group.shut h2{border-bottom:1px solid var(--line);border-radius:12px}
+.group h2::before{content:"";flex:none;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.group.shut h2::before{transform:rotate(-45deg)}
+.group h2::after{content:"Close";font-size:12px;font-weight:500;color:var(--muted)}
+.group.shut h2::after{content:"Open"}
+.group.plain h2{background:none;border:0;padding:0;min-height:0;cursor:default;font-size:13px;color:var(--muted);margin:14px 0 6px}
+.group.plain h2::before,.group.plain h2::after{display:none}
+.group.shut .card{display:none}
+.group h2 .n{color:var(--chg);font-weight:650;margin-left:8px;letter-spacing:0;text-transform:none}
+.ctl.changed input[type=range]{accent-color:var(--chg)}
+.ctl.changed .ctl-val{color:var(--chg);font-weight:650}
+.ctl.changed .ctl-head label::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--chg);margin-right:7px;vertical-align:1px}
+.ctl.changed .seg button[aria-pressed="true"]{background:var(--chg);border-color:var(--chg);color:var(--chg-ink)}
+.ctl.changed .switch span,.ctl.changed .switch input:checked+span{background:var(--chg)}
+.ctl.changed .switch input:not(:checked)+span{background:var(--track);box-shadow:0 0 0 2px var(--chg)}
+.ctl.changed select,.ctl.changed input[type=text],.ctl.changed input[type=color]{outline:2px solid var(--chg);outline-offset:1px}
+.color-row{display:flex;gap:10px;align-items:center;margin-top:8px}
+.color-row input[type=color]{width:48px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.color-row code{color:var(--muted)}
+textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}
+
+/* Bottom bar */
+.bar{flex:none;position:relative;z-index:10;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar-in{max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.bar button{font:inherit;min-height:44px;border-radius:10px;padding:0 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.bar .primary{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:650}
+.status{max-width:720px;margin:6px auto 0;font-size:12.5px;color:var(--muted);min-height:1em}
+.status.ok{color:var(--ok)} .status.warn{color:var(--warn)}
+/* Variant tabs */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs[hidden]{display:none}
+.tabs button{flex:none;min-height:38px;font:inherit;font-size:14px;font-weight:550;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vdesc{color:var(--muted);font-size:13px;margin:-4px 0 8px}
+.vdesc:empty{display:none}
+/* Public pill */
+.top-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pill{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.pill.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.pills{display:flex;gap:6px;flex:none}
+.pills[hidden],.pill[hidden]{display:none}
+.bar button:disabled{opacity:.6}
+.err{padding:24px 0;color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="top-row">
+      <div><h1 id="tTitle">Loading...</h1><p id="tSub"></p></div>
+      <div class="pills" id="pills" hidden>
+        <button type="button" class="pill" id="pubPill">Public: off</button>
+        <button type="button" class="pill" id="pubCopy" hidden>Copy link</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage-shell" id="stageShell">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Design options" hidden></div>
+    <p class="vdesc" id="vdesc"></p>
+    <div class="stage-label"><span id="pillsSlot"></span></div>
+    <div id="stage"></div>
+    <div class="split" id="split" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the preview and the settings"><span></span></div>
+  </div>
+
+  <div class="scroller" id="scroller">
+  <div id="controls"></div>
+
+  <div class="group plain">
+    <h2>Anything else for Claude</h2>
+    <div class="card" style="padding:12px 14px">
+      <textarea id="note" placeholder="Optional: 'make the button a bit greener', 'use this on every card', ..."></textarea>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button type="button" id="reset">Reset</button>
+    <button type="button" id="copy">Copy</button>
+    <button type="button" id="save" class="primary" hidden>Send to Claude</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</div>
+
+<script>
+(async function(){
+  const $ = id => document.getElementById(id);
+  const stage = $("stage"), statusEl = $("status"), noteEl = $("note");
+  const name = location.pathname.split("/").filter(Boolean).slice(-1)[0] || "tuner";
+  const draftKey = "tuner:" + name;
+  function setStatus(msg, kind){ statusEl.textContent = msg; statusEl.className = "status" + (kind ? " " + kind : ""); }
+  function el(tag, attrs, text){ const e = document.createElement(tag); for (const k in (attrs||{})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+  let spec;
+  try {
+    const r = await fetch("tuner.json", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    spec = await r.json();
+  } catch(e) { $("tTitle").textContent = "Couldn't load this tuner"; return; }
+
+  document.title = spec.title || "Design Tuner";
+  $("tTitle").textContent = spec.title || "Design Tuner"; document.title = spec.title || "Design Tuner";
+  $("pillsSlot").appendChild($("pills")); // (no title block on the page: user feedback "remove all of the text at the top")
+  $("tSub").textContent = spec.subtitle || "";
+
+  const variants = (spec.variants && spec.variants.length) ? spec.variants : [{id: "main", label: "Main"}];
+  const groupsOf = v => v.groups || spec.groups || [];
+  const controlsOf = v => groupsOf(v).flatMap(g => g.controls || []);
+  const defaultsOf = v => Object.fromEntries(controlsOf(v).map(c => [c.id, c.value]));
+
+  // state: per-variant values, kept per device
+  let state = {variant: variants[0].id, values: {}, note: ""};
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey) || "null");
+    if (d && typeof d === "object") {
+      if (variants.some(v => v.id === d.variant)) state.variant = d.variant;
+      if (d.values && typeof d.values === "object") state.values = d.values;
+      if (typeof d.note === "string") state.note = d.note;
+    }
+  } catch(e) {}
+  for (const v of variants) {
+    const defs = defaultsOf(v), saved = state.values[v.id] || {};
+    const merged = {...defs};
+    for (const k in saved) if (k in defs) merged[k] = saved[k];
+    state.values[v.id] = merged;
+  }
+  noteEl.value = state.note;
+
+  let draftTimer = 0;
+  function saveDraft(){
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { try { localStorage.setItem(draftKey, JSON.stringify({...state, note: noteEl.value})); } catch(e) {} }, 300);
+  }
+  const cur = () => variants.find(v => v.id === state.variant) || variants[0];
+  const vals = () => state.values[cur().id];
+
+  function fmt(c, v){
+    if (c.type === "range") return v + (c.unit || "");
+    if (c.type === "toggle") return v ? "On" : "Off";
+    if (c.type === "select" || c.type === "segment") { const o = (c.options||[]).find(o => o.value === v); return o ? o.label : String(v); }
+    return String(v);
+  }
+
+  // Markers for a slider: fixed reference values (c.marks: [{value, label}]) and the current value of every other
+  // slider of the same kind (c.kind, e.g. "text", "space", "radius") in this option. They move as those sliders move.
+  const lastVal = {};
+  const snapOf = c => Math.max((c.step || 1), (c.max - c.min) / 60);
+  function marksFor(c){
+    if (c.type !== "range") return [];
+    const out = [], v = vals();
+    for (const m of c.marks || []) if (m.value >= c.min && m.value <= c.max) out.push({value: Number(m.value), label: m.label || ""});
+    if (c.kind) for (const o of controlsOf(cur())) if (o !== c && o.type === "range" && o.kind === c.kind && v[o.id] >= c.min && v[o.id] <= c.max) out.push({value: Number(v[o.id]), label: o.label});
+    const by = new Map();
+    for (const m of out) { const e = by.get(m.value); if (e) e.label += ", " + m.label; else by.set(m.value, {...m}); }
+    return [...by.values()].sort((a, b) => a.value - b.value);
+  }
+  function drawMarks(c, x){
+    const box = $("m-" + c.id), txt = $("mt-" + c.id);
+    if (!box) return;
+    const ms = marksFor(c);
+    box.hidden = !ms.length; txt.hidden = true;
+    box.textContent = "";
+    // each mark shows its value and a short name of what it is ("Post", "Replies line"): numbers alone didn't say which
+    // tick was which (user feedback). Marks too close for one row alternate between two rows.
+    const short = l => l.split(", ").map(x => x.replace(/\b(text size|line height|height|size|text)\b/gi, "").replace(/\s+/g, " ").trim() || x).join(", ");
+    box.classList.toggle("named", ms.some(m => m.label)); box.classList.remove("two");
+    let last = -99, lastLow = -99;
+    for (const m of ms) {
+      const pct = (m.value - c.min) / (c.max - c.min);
+      let low = false;
+      if (pct * 100 - last < 19) { if (pct * 100 - lastLow >= 19) low = true; }
+      const b = el("button", {type: "button", title: m.label, "aria-label": "Set to " + m.value + (c.unit || "") + ", same as " + m.label});
+      const lbl = el("span", {class: "lbl"}); lbl.appendChild(el("span", {}, String(m.value)));
+      if (m.label) lbl.appendChild(el("span", {class: "nm"}, short(m.label)));
+      b.appendChild(lbl);
+      if (low) { b.classList.add("low"); box.classList.add("two"); lastLow = pct * 100; } else last = pct * 100;
+      b.style.left = "calc(" + (pct * 100) + "% + " + ((0.5 - pct) * 24) + "px)"; // (the slider's knob is about 24 wide and stops at the track's ends)
+      if (m.value === x) b.classList.add("hit");
+      b.addEventListener("click", () => { const i = $("c-" + c.id); i.value = m.value; lastVal[c.id] = m.value; change(c.id, m.value); });
+      box.appendChild(b);
+    }
+    const hit = ms.find(m => m.value === x);
+    txt.textContent = hit ? "Matches: " + hit.label : "";
+  }
+
+  function apply(){
+    const v = vals();
+    for (const c of controlsOf(cur())) {
+      const x = v[c.id];
+      if (c.type === "range") stage.style.setProperty("--t-" + c.id, x + (c.unit || ""));
+      else if (c.type === "toggle") { stage.style.setProperty("--t-" + c.id, x ? "1" : "0"); stage.setAttribute("data-" + c.id, x ? "on" : "off"); }
+      else if (c.type === "select" || c.type === "segment") { stage.style.setProperty("--t-" + c.id, x); stage.setAttribute("data-" + c.id, x); }
+      else if (c.type === "color") stage.style.setProperty("--t-" + c.id, x);
+      else if (c.type === "text") stage.querySelectorAll('[data-text="' + c.id + '"]').forEach(e => { e.textContent = x; });
+      const d = defaultsOf(cur())[c.id], moved = x !== d;
+      const row = $("r-" + c.id);
+      if (row) row.classList.toggle("changed", moved);
+      const out = $("v-" + c.id);
+      if (out) out.textContent = fmt(c, x) + (moved && c.type === "range" ? " (was " + fmt(c, d) + ")" : "");
+      if (c.type === "range") drawMarks(c, x);
+    }
+    // how many settings in each group were changed, next to its name (groups can be folded away)
+    const dfl = defaultsOf(cur());
+    for (const g of groupsOf(cur())) {
+      const n = (g.controls || []).filter(c => v[c.id] !== dfl[c.id]).length, tag = $("gn-" + g.name);
+      if (tag) tag.textContent = n ? n + " changed" : "";
+    }
+  }
+  function resetOne(c){
+    const d = defaultsOf(cur())[c.id], i = $("c-" + c.id);
+    if (c.type === "toggle" && i) i.checked = !!d;
+    else if (c.type === "segment") { const r = $("r-" + c.id); r && r.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(d)))); }
+    else if (i) i.value = d;
+    if (c.type === "range") lastVal[c.id] = Number(d);
+    change(c.id, d);
+  }
+  function change(id, x){ vals()[id] = x; apply(); saveDraft(); setStatus(""); }
+
+  function buildControls(){
+    const root = $("controls");
+    root.textContent = "";
+    for (const g of groupsOf(cur())) {
+      const sec = el("div", {class: "group"});
+      const h = el("h2", null, g.name);
+      h.appendChild(el("span", {class: "n", id: "gn-" + g.name}));
+      const lab = el("span"); lab.style.flex = "1"; h.appendChild(lab);
+      h.addEventListener("click", () => sec.classList.toggle("shut"));
+      if (g.collapsed) sec.classList.add("shut");
+      sec.appendChild(h);
+      const card = el("div", {class: "card"});
+      for (const c of g.controls || []) {
+        const row = el("div", {class: "ctl", id: "r-" + c.id});
+        const head = el("div", {class: "ctl-head"});
+        head.appendChild(el("label", {for: "c-" + c.id}, c.label));
+        // per-setting reset: shown only once this setting is moved off its starting value; puts back just this one
+        const rst = el("button", {type: "button", class: "ctl-reset", "aria-label": "Reset " + c.label}, "Reset");
+        rst.addEventListener("click", () => resetOne(c));
+        head.appendChild(rst);
+        const v = vals()[c.id];
+        if (c.type === "toggle") {
+          const sw = el("span", {class: "switch"});
+          const inp = el("input", {type: "checkbox", id: "c-" + c.id, role: "switch"});
+          inp.checked = !!v;
+          inp.addEventListener("change", () => change(c.id, inp.checked));
+          sw.appendChild(inp); sw.appendChild(el("span"));
+          head.appendChild(sw); row.appendChild(head);
+        } else {
+          if (c.type !== "text" && c.type !== "color") head.appendChild(el("span", {class: "ctl-val", id: "v-" + c.id}));
+          row.appendChild(head);
+          if (c.type === "range") {
+            const inp = el("input", {type: "range", id: "c-" + c.id, min: c.min, max: c.max, step: c.step || 1});
+            inp.value = v; lastVal[c.id] = Number(v);
+            inp.addEventListener("input", () => {
+              let x = Number(inp.value);
+              // near a marker the slider lands exactly on it, so two things can be made to match by feel
+              const near = marksFor(c).find(m => Math.abs(m.value - x) <= snapOf(c) && m.value !== x);
+              if (near && Math.abs(near.value - x) < Math.abs((lastVal[c.id] ?? x) - near.value)) { x = near.value; inp.value = x; }
+              lastVal[c.id] = x; change(c.id, x);
+            });
+            row.appendChild(inp);
+            row.appendChild(el("div", {class: "marks", id: "m-" + c.id}));
+            row.appendChild(el("div", {class: "match", id: "mt-" + c.id, hidden: ""}));
+          } else if (c.type === "select") {
+            const s = el("select", {id: "c-" + c.id});
+            for (const o of c.options || []) s.appendChild(el("option", {value: o.value}, o.label));
+            s.value = v;
+            s.addEventListener("change", () => change(c.id, s.value));
+            row.appendChild(s);
+          } else if (c.type === "segment") {
+            const seg = el("div", {class: "seg", role: "group", "aria-label": c.label});
+            for (const o of c.options || []) {
+              const b = el("button", {type: "button", "aria-pressed": String(v === o.value), "data-v": String(o.value)}, o.label);
+              b.addEventListener("click", () => { change(c.id, o.value); seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+              seg.appendChild(b);
+            }
+            row.appendChild(seg);
+          } else if (c.type === "color") {
+            const w = el("div", {class: "color-row"});
+            const inp = el("input", {type: "color", id: "c-" + c.id});
+            inp.value = v;
+            inp.addEventListener("input", () => change(c.id, inp.value));
+            w.appendChild(inp); w.appendChild(el("code", {id: "v-" + c.id}));
+            row.appendChild(w);
+          } else if (c.type === "text") {
+            const inp = el("input", {type: "text", id: "c-" + c.id});
+            inp.value = v;
+            inp.addEventListener("input", () => change(c.id, inp.value));
+            row.appendChild(inp);
+          }
+        }
+        if (c.help) row.appendChild(el("div", {class: "ctl-help"}, c.help));
+        card.appendChild(row);
+      }
+      sec.appendChild(card);
+      root.appendChild(sec);
+    }
+  }
+
+  const htmlCache = {};
+  async function showVariant(id){
+    state.variant = id;
+    saveDraft();
+    const v = cur();
+    $("tabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === v.id)));
+    $("vdesc").textContent = v.description || "";
+    if (!(v.id in htmlCache)) {
+      try { const r = await fetch("variants/" + encodeURIComponent(v.id) + ".html", {cache: "no-store"}); htmlCache[v.id] = r.ok ? await r.text() : ""; }
+      catch(e) { htmlCache[v.id] = ""; }
+    }
+    if (state.variant !== v.id) return; // a newer tap won
+    for (const a of Array.from(stage.attributes)) if (a.name.startsWith("data-")) stage.removeAttribute(a.name);
+    stage.removeAttribute("style");
+    stage.innerHTML = htmlCache[v.id] || '<p class="err">This option has no preview yet.</p>';
+    // a script in the preview runs each time the option is shown (innerHTML alone leaves scripts dead)
+    stage.querySelectorAll("script").forEach(old => { const n = document.createElement("script"); n.textContent = old.textContent; old.replaceWith(n); });
+    buildControls();
+    apply();
+  }
+
+  if (variants.length > 1) {
+    const tabs = $("tabs");
+    for (const v of variants) {
+      const b = el("button", {type: "button", role: "tab", "aria-selected": "false"}, v.label || v.id);
+      b.dataset.id = v.id;
+      b.addEventListener("click", () => { showVariant(v.id); setStatus(""); });
+      tabs.appendChild(b);
+    }
+    tabs.hidden = false;
+  }
+  noteEl.addEventListener("input", saveDraft);
+  await showVariant(state.variant);
+
+  // the handle between the preview and the settings: drag it to give either more room (user feedback: a clear divider
+  // between the two areas instead of a "Smaller preview" button). The height is remembered on this device.
+  (() => {
+    const sp = $("split"), st = $("stage"), KEY = "dt-split";
+    const clamp = h => Math.max(60, Math.min(h, innerHeight - 220));
+    try { const h = Number(localStorage.getItem(KEY)); if (h) st.style.maxHeight = st.style.height = clamp(h) + "px"; } catch {}
+    let y0 = 0, h0 = 0, on = false;
+    sp.addEventListener("pointerdown", e => { on = true; y0 = e.clientY; h0 = st.getBoundingClientRect().height; sp.setPointerCapture(e.pointerId); sp.classList.add("drag"); e.preventDefault(); });
+    sp.addEventListener("pointermove", e => { if (!on) return; const h = clamp(h0 + e.clientY - y0); st.style.maxHeight = st.style.height = h + "px"; });
+    const end = () => { if (!on) return; on = false; sp.classList.remove("drag"); try { localStorage.setItem(KEY, String(Math.round(st.getBoundingClientRect().height))); } catch {} };
+    sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
+  })();
+  $("reset").addEventListener("click", () => {
+    state.values[cur().id] = defaultsOf(cur());
+    buildControls(); apply(); saveDraft();
+    setStatus("This option is back to its starting values.");
+  });
+
+  function payload(){
+    const v = cur(), d = defaultsOf(v), x = vals();
+    return {variant: v.id, variantLabel: v.label || v.id, values: {...x}, changed: Object.keys(x).filter(k => x[k] !== d[k]), note: noteEl.value.trim()};
+  }
+  $("copy").addEventListener("click", async () => {
+    const p = payload();
+    const lines = controlsOf(cur()).map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, p.values[c.id]));
+    const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + lines.join("\n") + (p.note ? "\nNote: " + p.note : "") + "\nJSON: " + JSON.stringify(p.values);
+    try { await navigator.clipboard.writeText(text); setStatus("Copied.", "ok"); }
+    catch(e) { setStatus("Couldn't copy here.", "warn"); }
+  });
+
+  if (spec.owner) {
+    const save = $("save");
+    save.hidden = false;
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      setStatus("Sending...");
+      try {
+        const r = await fetch("api/send", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload())});
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.sent) setStatus("Sent to Claude. It's working on it in the chat.", "ok");
+        else if (j.saved) setStatus("Saved, but the chat didn't get it" + (j.error ? " (" + j.error + ")" : "") + ". Say \"ok\" in the chat.", "warn");
+        else setStatus(j.error || "Couldn't send. Tap Copy and paste it into the chat.", "warn");
+      } catch(e) { setStatus("Couldn't reach the tuner. Tap Copy and paste it into the chat.", "warn"); }
+      save.disabled = false;
+    });
+
+    const pill = $("pubPill"), copyLink = $("pubCopy");
+    let pub = !!spec.public, url = spec.url || location.href;
+    const draw = () => { pill.textContent = "Public: " + (pub ? "on" : "off"); pill.classList.toggle("on", pub); copyLink.hidden = !pub; };
+    draw(); $("pills").hidden = false;
+    pill.addEventListener("click", async () => {
+      try {
+        const r = await fetch("api/public", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({public: !pub})});
+        const j = await r.json(); pub = !!j.public; url = j.url || url; draw();
+        setStatus(pub ? "Anyone with the link can view this now (they can't send)." : "Only you can open this now.", "ok");
+      } catch(e) { setStatus("Couldn't change sharing.", "warn"); }
+    });
+    copyLink.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(url); setStatus("Link copied.", "ok"); } catch(e) { setStatus(url); }
+    });
+  } else {
+    $("tSub").textContent = (spec.subtitle ? spec.subtitle + " " : "") + "(View only)";
+  }
+})();
+</script>
+</body>
+</html>
