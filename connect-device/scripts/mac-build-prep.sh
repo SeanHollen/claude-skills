@@ -15,6 +15,7 @@ sudo xcodebuild -license accept 2>/dev/null; sudo xcodebuild -runFirstLaunch >/d
 [ -x $B/brew ] || NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" </dev/null >/tmp/cd-brew.log 2>&1
 [ -x $B/node ] || $B/brew install node </dev/null >/tmp/cd-node.log 2>&1
 [ -x $B/tailscale ] || $B/brew install tailscale </dev/null >/tmp/cd-ts.log 2>&1
+[ -x $B/gh ] || $B/brew install gh </dev/null >/tmp/cd-gh.log 2>&1  # (CI jobs on the Mac call gh with their own token)
 say "DONE node $($B/node -v 2>/dev/null || echo MISSING)"
 # Apple's WWDR G3 intermediate in the System keychain (without it: "0 valid identities", the build can't sign)
 curl -fsSL -o /tmp/AppleWWDRCAG3.cer https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer \
