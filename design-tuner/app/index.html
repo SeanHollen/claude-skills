@@ -471,8 +471,11 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
   }
   $("copy").addEventListener("click", async () => {
     const p = payload();
-    const lines = controlsOf(cur()).map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, p.values[c.id]));
-    const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + lines.join("\n") + (p.note ? "\nNote: " + p.note : "") + "\nJSON: " + JSON.stringify(p.values);
+    // only what the user changed (everything else stays as it is in the real code)
+    const d = defaultsOf(cur()), ch = controlsOf(cur()).filter(c => p.changed.includes(c.id));
+    const lines = ch.map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, d[c.id]) + " -> " + fmt(c, p.values[c.id]));
+    const only = Object.fromEntries(ch.map(c => [c.id, p.values[c.id]]));
+    const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + (lines.length ? "Changed:\n" + lines.join("\n") : "No values changed.") + (p.note ? "\nNote: " + p.note : "") + (lines.length ? "\nJSON: " + JSON.stringify(only) : "");
     try { await navigator.clipboard.writeText(text); setStatus(("owner" in spec) ? "Copied." : "Copied. Paste it to your agent.", "ok"); }
     catch(e) { setStatus("Couldn't copy here.", "warn"); }
   });

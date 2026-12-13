@@ -129,18 +129,17 @@ def build_message(name: str, spec: dict, body: dict) -> str:
     values = body.get("values") or {}
     changed = set(body.get("changed") or [])
     lines = []
-    for c in controls:
+    for c in controls:  # only what the user changed; everything else stays as the real code has it
         cid = c.get("id")
-        if cid in values:
-            mark = "  [changed]" if cid in changed else ""
-            lines.append(f"- {cid} ({c.get('label', cid)}): {fmt_value(c, values[cid])}{mark}")
+        if cid in values and cid in changed:
+            lines.append(f"- {cid} ({c.get('label', cid)}): {fmt_value(c, c.get('value'))} -> {fmt_value(c, values[cid])}")
     note = str(body.get("note") or "").strip()[:2000]
     parts = [
         f"[Automatic message from the design tuner] The user tapped Save on \"{spec.get('title', name)}\" ({BASE_URL}{name}/).",
     ]
     if len(variants) > 1:
         parts.append(f"Chosen option: {var.get('label', vid)} (variant id {vid}).")
-    parts.append("Values:\n" + "\n".join(lines))
+    parts.append(("Changed (everything else unchanged):\n" + "\n".join(lines)) if lines else "No values changed.")
     if note:
         parts.append("The user's note: " + note)
     parts.append(f"Full payload: {TUNERS / name / 'saved.json'}. Apply these exactly to the real code (mapping in tuner.json \"target\"), using the design-tuner skill.")

@@ -40,7 +40,7 @@ Page layout (a drag handle between the preview and the settings resizes the two 
 Standalone: the user pastes the copied list and JSON into the chat; treat it as below. With the bundled service:
 
 
-Send posts `{variant, values, changed, note}` to the server, which saves `tuners/<name>/saved.json` (+ `history.jsonl`) and sends a message to the agent thread (the notes file gives the command). That starts a turn here beginning `[Automatic message from the design tuner]` with the chosen option, every value (changed ones marked) and the user's note. It is the user's own tap (Save is restricted to private viewers), so act on it:
+Copy and Send list only the controls the user changed (old -> new); everything else stays as the real code has it. Send posts `{variant, values, changed, note}` to the server, which saves `tuners/<name>/saved.json` (+ `history.jsonl`) and sends a message to the agent thread (the notes file gives the command). That starts a turn here beginning `[Automatic message from the design tuner]` with the chosen option, every value (changed ones marked) and the user's note. It is the user's own tap (Save is restricted to private viewers), so act on it:
 
 1. Apply the values to the real code exactly (no rounding, no re-interpreting), using `target` to map ids. If they picked one option out of several, build that one. If they picked the original (Before/Original tab), don't redesign: apply only the values they changed on it. Treat the note as a design request.
 2. Ship as the project normally does (agent-ship etc.).
