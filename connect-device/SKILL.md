@@ -25,12 +25,14 @@ Sean, 2026-12-13, after the first try took 20 minutes: "it takes 10 seconds". Th
 3. **Watch the log:** `grep -a 'r--' ~/.local/share/connect-device/server.log | tail`. Expect `key`, `awake`, `sudo-ok`, `ssh-up`, `info--u-USER--h-HOST--ip-IP`, `done`. A `-FAIL` says which step; fix that step with a new script, never ask him to do it by hand.
 4. **Connect** with `ssh -i ~/.ssh/device-admin USER@IP`. Prove it to Sean: the script already showed a notification; also `osascript -e 'display dialog "Claude is connected" giving up after 30'` and a file on the Desktop.
 5. **Stop the server** (kill the `http.server` process by its pid from `ss -ltnp`; `pkill -f` with the pattern in your own command line kills your own shell).
-6. **Stable address:** a LAN IP can change (DHCP). For a machine Claude keeps using, add Tailscale (`brew install tailscale`, `sudo tailscaled install-system-daemon`, `tailscale up` prints a login URL: give it to Sean as a link) and sign the node under Tailnet Lock from this box (`tailscale lock sign <nodekey>`).
+6. **Stable address** (after Tailscale is up, add its host key: `ssh-keyscan -t ed25519 <100.x> >> ~/.ssh/known_hosts`, or BatchMode ssh fails with "Host key verification failed"): a LAN IP can change (DHCP). For a machine Claude keeps using, add Tailscale (`brew install tailscale`, `sudo tailscaled install-system-daemon`, `tailscale up` prints a login URL: give it to Sean as a link) and sign the node under Tailnet Lock from this box (`tailscale lock sign <nodekey>`).
 7. Note the machine in `~/.claude/CLAUDE.md` (name, IP, user, which key, what it's for).
 
 ## Making a Mac a Relay build machine
 
-What the old Mac had and a fresh one lacks (all fixed 2026-12-13 on Seans-MacBook-Pro):
+Automatic: copy `scripts/mac-build-prep.sh` to the Mac and run it there (`scp` it, then `ssh ... 'HOSTNAME_TS=build-mac bash /tmp/mac-build-prep.sh'`; the ssh command contains no `sudo`, so the root hook doesn't stop it). It does the Xcode path and license, Homebrew, node, tailscale, Apple's WWDR G3 intermediate, and starts Tailscale. If it prints a login link, give it to Sean as a plain link to tap, then sign the node here: `tailscale lock status` lists it under "locked out", `tailscale lock sign nodekey:...`. Then run Relay's `scripts/relay-mac-setup.sh` (gate, secrets, restricted key, forwarder) with MAC= set to the Mac's Tailscale address, and prove it with `scripts/relay-mac testflight` from a clean worktree at master.
+
+What the old Mac had and a fresh one lacks (all fixed 2026-12-13 on Seans-MacBook-Pro; the script does each of these):
 - Xcode installed but at `/Applications/Xcode.app`; the gate expects `/Applications/Xcode-26.3.0.app` (`sudo ln -sfn`), plus `sudo xcodebuild -license accept`.
 - node at `/opt/homebrew/bin` (the gate's PATH): `NONINTERACTIVE=1` Homebrew install, then `brew install node`.
 - **Apple's WWDR G3 intermediate in the System keychain** (`sudo security add-certificates -k /Library/Keychains/System.keychain AppleWWDRCAG3.cer`, from apple.com/certificateauthority). Without it the distribution identity shows "0 valid identities" and the build fails with "the distribution certificate isn't in your Keychain". The login keychain does not work for this over ssh (it stays locked).
