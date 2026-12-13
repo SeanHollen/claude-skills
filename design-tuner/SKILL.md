@@ -9,7 +9,7 @@ Runs as `design-tuner.service` (`~/code/design-tuner/server.py`, 127.0.0.1:4440)
 Each tuner: `https://seanhollen-gti.tail017c30.ts.net:10000/tuner/<name>/`. Index of all tuners: `.../tuner/`.
 Read `~/code/design-tuner/CLAUDE.md` only if something in the service itself needs changing.
 
-A control he has moved off its starting value turns orange (dot by the label, orange slider, "was X" by the value), so he can see what he picked; nothing to do per tuner.
+A control he has moved off its starting value turns orange (dot by the label, orange slider, "was X" by the value) and gets its own small Reset button that puts back just that setting (Sean, 2026-12-13); the bottom bar's Reset still resets the whole option. Nothing to do per tuner.
 
 Page layout: option tabs (only when there are 2+ variants) → sticky live preview → controls grouped in cards → "Anything else for Claude" note → bottom bar: Reset, Copy, **Send to Claude**, plus a "Public: on/off" pill at the top.
 
