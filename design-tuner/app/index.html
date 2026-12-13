@@ -117,8 +117,14 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
 /* Bottom bar */
 .bar{flex:none;position:relative;z-index:10;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 .bar-in{max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:center}
-.bar button{font:inherit;min-height:44px;border-radius:10px;padding:0 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.bar button{font:inherit;min-height:44px;border-radius:10px;padding:0 12px;white-space:nowrap;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .bar .primary{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:650}
+/* Import: paste settings another person copied; the panel opens above the status line */
+.imp{max-width:720px;margin:8px auto 0;display:flex;flex-direction:column;gap:8px}
+.imp textarea{font:inherit;font-size:14px;min-height:96px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;resize:vertical}
+.imp[hidden]{display:none}
+.imp-btns{display:flex;gap:8px}
+.imp-btns .primary{flex:1}
 .status{max-width:720px;margin:6px auto 0;font-size:12.5px;color:var(--muted);min-height:1em}
 .status.ok{color:var(--ok)} .status.warn{color:var(--warn)}
 /* Variant tabs */
@@ -175,7 +181,12 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
   <div class="bar-in">
     <button type="button" id="reset">Reset</button>
     <button type="button" id="copy">Copy</button>
+    <button type="button" id="import">Import</button>
     <button type="button" id="save" class="primary" hidden>Send to Claude</button>
+  </div>
+  <div class="imp" id="imp" hidden>
+    <textarea id="impText" placeholder="Paste settings someone copied from this tuner (their Copy text or its JSON line)"></textarea>
+    <div class="imp-btns"><button type="button" id="impCancel">Cancel</button><button type="button" id="impApply" class="primary">Apply</button></div>
   </div>
   <div class="status" id="status" role="status"></div>
 </div>
@@ -465,6 +476,45 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
     setStatus("This option is back to its starting values.");
   });
 
+  // Import: paste what someone else copied from this tuner (or a saved.json). Untouched settings go back to their starting
+  // values first, because a copy lists only what that person changed. Accepts {variant, values}, a flat {id: value}
+  // object, or the "- id (Label): old -> new" lines.
+  function parseImport(text){
+    let variant = null, values = null;
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) { try { const o = JSON.parse(m[0]); if (o && typeof o === "object") { if (o.values && typeof o.values === "object") { values = o.values; variant = o.variant || null; } else values = o; } } catch {} }
+    if (!values) {
+      values = {};
+      for (const ln of text.split("\n")) { const r = ln.match(/^\s*-\s*([A-Za-z0-9_-]+)\s*\([^)]*\):\s*(?:.*?->\s*)?(.+?)\s*$/); if (r) values[r[1]] = r[2]; }
+    }
+    if (!variant) { const first = text.split("\n")[0] || ""; const hit = variants.find(v => first.endsWith(" / " + (v.label || v.id))); if (hit) variant = hit.id; }
+    return {variant, values};
+  }
+  function coerce(c, raw){
+    let x = raw;
+    if (typeof x === "string") x = x.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (c.type === "range") { const n = parseFloat(x); return Number.isFinite(n) ? Math.min(Number(c.max), Math.max(Number(c.min), n)) : undefined; }
+    if (c.type === "toggle") return x === true || x === "on" || x === "true";
+    if (c.type === "select" || c.type === "segment") { const o = (c.options || []).find(o => String(o.value) === String(x) || o.label === x); return o ? o.value : undefined; }
+    return x;
+  }
+  $("import").addEventListener("click", () => { $("imp").hidden = !$("imp").hidden; if (!$("imp").hidden) $("impText").focus(); });
+  $("impCancel").addEventListener("click", () => { $("imp").hidden = true; });
+  $("impApply").addEventListener("click", async () => {
+    const {variant, values} = parseImport($("impText").value);
+    if (variant && variants.some(v => v.id === variant) && variant !== cur().id) await showVariant(variant);
+    const ctl = controlsOf(cur()), next = defaultsOf(cur()); let n = 0; const skipped = [];
+    for (const [id, raw] of Object.entries(values || {})) {
+      const c = ctl.find(c => c.id === id); const x = c ? coerce(c, raw) : undefined;
+      if (x === undefined) { skipped.push(id); continue; }
+      next[id] = x; n++;
+    }
+    if (!n) { setStatus("Nothing to import: paste the text from this tuner's Copy button.", "warn"); return; }
+    state.values[cur().id] = next; buildControls(); apply(); saveDraft();
+    $("imp").hidden = true; $("impText").value = "";
+    setStatus("Imported " + n + " setting" + (n === 1 ? "" : "s") + (skipped.length ? "; not in this tuner: " + skipped.join(", ") : "") + ".", "ok");
+  });
+
   function payload(){
     const v = cur(), d = defaultsOf(v), x = vals();
     return {variant: v.id, variantLabel: v.label || v.id, values: {...x}, changed: Object.keys(x).filter(k => x[k] !== d[k]), note: noteEl.value.trim()};
@@ -475,7 +525,7 @@ textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;
     const d = defaultsOf(cur()), ch = controlsOf(cur()).filter(c => p.changed.includes(c.id));
     const lines = ch.map(c => "- " + c.id + " (" + c.label + "): " + fmt(c, d[c.id]) + " -> " + fmt(c, p.values[c.id]));
     const only = Object.fromEntries(ch.map(c => [c.id, p.values[c.id]]));
-    const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + (lines.length ? "Changed:\n" + lines.join("\n") : "No values changed.") + (p.note ? "\nNote: " + p.note : "") + (lines.length ? "\nJSON: " + JSON.stringify(only) : "");
+    const text = (spec.title || name) + (variants.length > 1 ? " / " + p.variantLabel : "") + "\n" + (lines.length ? "Changed:\n" + lines.join("\n") : "No values changed.") + (p.note ? "\nNote: " + p.note : "") + (lines.length ? "\nJSON: " + JSON.stringify({variant: p.variant, values: only}) : "");
     try { await navigator.clipboard.writeText(text); setStatus(("owner" in spec) ? "Copied." : "Copied. Paste it to your agent.", "ok"); }
     catch(e) { setStatus("Couldn't copy here.", "warn"); }
   });
