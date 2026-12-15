@@ -1,4 +1,5 @@
 ---
+name: interview
 argument-hint: [instructions]
 description: Interview user in-depth to create a detailed spec
 allowed-tools: AskUserQuestion, Write

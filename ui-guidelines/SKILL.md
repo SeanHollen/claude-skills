@@ -1,4 +1,5 @@
 ---
+name: ui-guidelines
 description: Use for React, components, styling, CSS, Tailwind, frontend, UI, forms, buttons, layouts
 tags: [project]
 ---
